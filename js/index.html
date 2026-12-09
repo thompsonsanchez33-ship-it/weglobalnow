@@ -376,7 +376,10 @@
         if (!raw) return createInitialState();
         try {
           const parsed = JSON.parse(raw);
-          return Object.assign(createInitialState(), parsed || {});
+          const st = Object.assign(createInitialState(), parsed || {});
+          if (!Array.isArray(st.users)) st.users = [];
+          st.accounts = st.users;
+          return st;
         } catch (_) {
           return createInitialState();
         }
@@ -449,16 +452,164 @@
         cloudKeyInput: Engine.getSavedCloudConfig().anonKey || ""
       };
 
-      function persistState() {
-        Engine.safeSet(STORAGE_KEYS.state, JSON.stringify(appState));
-        const cfg = Engine.getSavedCloudConfig();
-        if (cfg.url && cfg.anonKey) {
-          Engine.cloudRequest("app_snapshots", "POST", {
-            id: "isbank_global_main",
-            payload: appState,
-            updated_at: new Date().toISOString()
-          }, { Prefer: "resolution=merge-duplicates,return=minimal" }).catch(function () {});
+      /* ---------- Global sync: every account is its own row in Supabase ---------- */
+      const SYNC_KEY = "isbank_global_synced_v1";
+      let syncedHashes = {};
+      try { syncedHashes = JSON.parse(Engine.safeGet(SYNC_KEY) || "{}") || {}; } catch (_) { syncedHashes = {}; }
+      let syncStatus = { state: "idle", message: "", lastPull: null };
+      let pullInFlight = null;
+
+      function userHash(u) {
+        const copy = Object.assign({}, u);
+        delete copy.updatedAt;
+        return JSON.stringify(copy);
+      }
+
+      function saveSyncedHashes() {
+        Engine.safeSet(SYNC_KEY, JSON.stringify(syncedHashes));
+      }
+
+      function sharedPayload() {
+        const copy = Object.assign({}, appState);
+        delete copy.users;
+        delete copy.accounts;
+        return copy;
+      }
+
+      function mergeById(localArr, remoteArr) {
+        const map = new Map();
+        (Array.isArray(remoteArr) ? remoteArr : []).forEach(function (item, i) {
+          map.set(item && item.id ? String(item.id) : "r" + i, item);
+        });
+        (Array.isArray(localArr) ? localArr : []).forEach(function (item, i) {
+          map.set(item && item.id ? String(item.id) : "l" + i, item);
+        });
+        return Array.from(map.values());
+      }
+
+      function setSync(state, message) {
+        syncStatus.state = state;
+        syncStatus.message = message || "";
+      }
+
+      async function pushChanges() {
+        if (!Engine.isCloudReady()) return;
+        const jobs = [];
+        appState.users.forEach(function (u) {
+          const h = userHash(u);
+          if (syncedHashes[u.id] !== h) {
+            u.updatedAt = new Date().toISOString();
+            jobs.push(
+              Engine.upsertAccount(u).then(function () {
+                syncedHashes[u.id] = h;
+              })
+            );
+          }
+        });
+        jobs.push(
+          Engine.fetchShared()
+            .catch(function () { return null; })
+            .then(function (remote) {
+              const local = sharedPayload();
+              if (remote) {
+                local.loans = mergeById(local.loans, remote.loans);
+                local.cards = mergeById(local.cards, remote.cards);
+                local.outboxEmails = mergeById(local.outboxEmails, remote.outboxEmails);
+                appState.loans = local.loans;
+                appState.cards = local.cards;
+                appState.outboxEmails = local.outboxEmails;
+              }
+              return Engine.upsertShared(local);
+            })
+        );
+        try {
+          await Promise.all(jobs);
+          saveSyncedHashes();
+          Engine.safeSet(STORAGE_KEYS.state, JSON.stringify(appState));
+          setSync("ok", "Synced with global database");
+        } catch (err) {
+          console.warn("Global sync failed:", err);
+          setSync("error", "Global database unreachable. Changes are saved on this device and will retry.");
         }
+      }
+
+      async function pullFromCloud() {
+        if (!Engine.isCloudReady()) return false;
+        if (pullInFlight) return pullInFlight;
+        pullInFlight = (async function () {
+          try {
+            const before = JSON.stringify(appState);
+            const results = await Promise.all([Engine.fetchAllAccounts(), Engine.fetchShared().catch(function () { return null; })]);
+            const remoteUsers = results[0];
+            const remoteShared = results[1];
+            const remoteById = new Map(remoteUsers.map(function (u) { return [String(u.id), u]; }));
+            const merged = [];
+            const seen = new Set();
+
+            appState.users.forEach(function (local) {
+              const id = String(local.id);
+              const remote = remoteById.get(id);
+              seen.add(id);
+              if (remote) {
+                const localNewer =
+                  syncedHashes[id] !== userHash(local) &&
+                  String(local.updatedAt || "") >= String(remote.updatedAt || "");
+                const pick = localNewer ? local : remote;
+                merged.push(pick);
+                if (!localNewer) syncedHashes[id] = userHash(remote);
+              } else if (syncedHashes[id]) {
+                // Was synced before but no longer exists globally: deleted by admin elsewhere.
+                delete syncedHashes[id];
+              } else {
+                merged.push(local); // created offline, will be pushed
+              }
+            });
+            remoteUsers.forEach(function (remote) {
+              const id = String(remote.id);
+              if (!seen.has(id)) {
+                merged.push(remote);
+                syncedHashes[id] = userHash(remote);
+              }
+            });
+            merged.sort(function (a, b) { return String(b.createdAt || "").localeCompare(String(a.createdAt || "")); });
+            appState.users = merged;
+
+            if (remoteShared) {
+              appState.loans = mergeById(appState.loans, remoteShared.loans);
+              appState.cards = mergeById(appState.cards, remoteShared.cards);
+              appState.outboxEmails = mergeById(appState.outboxEmails, remoteShared.outboxEmails);
+              if (remoteShared.adminCredentials && remoteShared.adminCredentials.username) {
+                appState.adminCredentials = remoteShared.adminCredentials;
+              }
+            }
+            appState.accounts = appState.users;
+            saveSyncedHashes();
+            Engine.safeSet(STORAGE_KEYS.state, JSON.stringify(appState));
+            syncStatus.lastPull = new Date();
+            setSync("ok", "Synced with global database");
+            return JSON.stringify(appState) !== before;
+          } catch (err) {
+            console.warn("Global pull failed:", err);
+            setSync("error", String(err && err.message ? err.message : err).indexOf("PGRST205") !== -1
+              ? "Global tables missing: run supabase-schema.sql in your Supabase SQL Editor."
+              : "Global database unreachable. Showing accounts stored on this device.");
+            return false;
+          } finally {
+            pullInFlight = null;
+          }
+        })();
+        return pullInFlight;
+      }
+
+      function isUserTyping() {
+        const el = document.activeElement;
+        return Boolean(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT"));
+      }
+
+      function persistState() {
+        appState.accounts = appState.users;
+        Engine.safeSet(STORAGE_KEYS.state, JSON.stringify(appState));
+        pushChanges();
       }
 
       function getCurrentUser() {
@@ -1517,6 +1668,14 @@
               <div>
                 <h1 class="text-2xl font-bold text-white">Isbank Global Administrative Console</h1>
                 <p class="text-xs text-slate-400">Path: /admin/ • Full account lifecycle, clearance controls, custom-dated entries, and approvals.</p>
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                  <span class="text-[11px] px-2 py-1 rounded-full border ${
+                    syncStatus.state === "error" ? "bg-rose-500/15 border-rose-400/30 text-rose-200" : "bg-emerald-500/10 border-emerald-400/30 text-emerald-200"
+                  }">${escapeHtml(syncStatus.message || "Connecting to global database...")}${
+                    syncStatus.lastPull ? " • " + escapeHtml(syncStatus.lastPull.toLocaleTimeString()) : ""
+                  }</span>
+                  <button onclick="window.__isbankApp.refreshGlobalAccounts()" class="text-[11px] px-3 py-1 rounded-full bg-white/10 text-white hover:bg-white/20">Refresh accounts</button>
+                </div>
               </div>
               ${
                 ui.adminFeedback
@@ -1537,6 +1696,35 @@
             ${
               ui.adminTab === "users"
                 ? `
+                  <div class="glass-panel rounded-2xl p-4 overflow-x-auto">
+                    <h2 class="text-sm font-bold text-white mb-3">All Accounts Worldwide (${appState.users.length})</h2>
+                    ${
+                      appState.users.length === 0
+                        ? `<p class="text-xs text-slate-400">No accounts yet.</p>`
+                        : `<table class="w-full text-left text-xs">
+                            <thead class="text-slate-400 border-b border-white/10">
+                              <tr><th class="py-2 pr-3">Name</th><th class="py-2 pr-3">Email</th><th class="py-2 pr-3">Account No.</th><th class="py-2 pr-3">Country</th><th class="py-2 pr-3">Status</th><th class="py-2 pr-3">Balance</th><th class="py-2 pr-3">Created</th><th class="py-2"></th></tr>
+                            </thead>
+                            <tbody>
+                              ${appState.users.map(function (u) {
+                                return `<tr class="border-b border-white/5 text-slate-200">
+                                  <td class="py-2 pr-3 font-semibold text-white">${escapeHtml(u.fullName)}</td>
+                                  <td class="py-2 pr-3">${escapeHtml(u.email)}</td>
+                                  <td class="py-2 pr-3 font-mono text-amber-300">${escapeHtml(u.accountNumber)}</td>
+                                  <td class="py-2 pr-3">${escapeHtml(u.country || "")}</td>
+                                  <td class="py-2 pr-3">${escapeHtml(u.status)}</td>
+                                  <td class="py-2 pr-3">${escapeHtml(Engine.formatMoney(u.balanceUsd, "USD"))}</td>
+                                  <td class="py-2 pr-3">${escapeHtml(u.createdAt ? new Date(u.createdAt).toLocaleString() : "")}</td>
+                                  <td class="py-2 whitespace-nowrap">
+                                    <button onclick="window.__isbankApp.selectAdminUser('${escapeHtml(u.id)}')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20">Inspect</button>
+                                    <button onclick="window.__isbankApp.adjustAccountBalance('${escapeHtml(u.id)}')" class="px-2 py-1 rounded-lg bg-amber-400 text-slate-950 font-bold hover:bg-amber-300">Adjust balance</button>
+                                  </td>
+                                </tr>`;
+                              }).join("")}
+                            </tbody>
+                          </table>`
+                    }
+                  </div>
                   <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                     <div class="lg:col-span-5 glass-panel rounded-2xl p-4 space-y-2.5">
                       <h2 class="text-sm font-bold text-white">Registered Client Accounts</h2>
@@ -2091,8 +2279,9 @@
             render();
           }
         },
-        submitRegistration: function (ev) {
+        submitRegistration: async function (ev) {
           ev.preventDefault();
+          await pullFromCloud();
           const email = String(document.getElementById("reg-email").value || "").trim().toLowerCase();
           const exists = appState.users.some(function (u) { return String(u.email).toLowerCase() === email; });
           if (exists) {
@@ -2137,10 +2326,11 @@
           ui.authNotice = "Application submitted! Your account is pending approval from the admin panel. Once approved, an automated email with your account details will be sent before you can sign in.";
           render();
         },
-        submitUserSignIn: function (ev) {
+        submitUserSignIn: async function (ev) {
           ev.preventDefault();
           const email = String(document.getElementById("login-email").value || "").trim().toLowerCase();
           const pass = String(document.getElementById("login-password").value || "");
+          await pullFromCloud();
           const user = appState.users.find(function (u) {
             return String(u.email).toLowerCase() === email && u.password === pass;
           });
@@ -2163,10 +2353,11 @@
           ui.dashTab = "overview";
           render();
         },
-        submitPasswordReset: function (ev) {
+        submitPasswordReset: async function (ev) {
           ev.preventDefault();
           const email = String(document.getElementById("reset-email").value || "").trim().toLowerCase();
           const newPass = String(document.getElementById("reset-new-pass").value || "");
+          await pullFromCloud();
           const user = appState.users.find(function (u) { return String(u.email).toLowerCase() === email; });
           if (!user) {
             ui.authError = "No account found for that email address.";
@@ -2539,6 +2730,7 @@
           const pVal = String(document.getElementById("adm-pass").value || "");
           if (uVal === appState.adminCredentials.username && pVal === appState.adminCredentials.password) {
             adminLoggedIn = true;
+            pullFromCloud().then(function () { render(); });
             Engine.safeSet(STORAGE_KEYS.adminAuth, "true");
             ui.adminError = "";
             render();
@@ -2589,6 +2781,9 @@
               `Dear ${target.fullName}, your Isbank Global account (${target.accountNumber}) has been deleted by administration.`
             );
             appState.users.splice(idx, 1);
+            delete syncedHashes[userId];
+            saveSyncedHashes();
+            Engine.deleteAccount(userId).catch(function (err) { console.warn("Global delete failed:", err); });
             if (ui.selectedAdminUserId === userId) {
               ui.selectedAdminUserId = appState.users[0] ? appState.users[0].id : "";
             }
@@ -2703,6 +2898,19 @@
           ui.adminFeedback = "Admin password updated successfully.";
           render();
         },
+        refreshGlobalAccounts: async function () {
+          setSync("idle", "Refreshing...");
+          render();
+          await pullFromCloud();
+          render();
+        },
+        adjustAccountBalance: function (userId) {
+          ui.selectedAdminUserId = userId;
+          ui.ledgerUserId = userId;
+          ui.clearanceDraft = null;
+          ui.adminTab = "ledger";
+          render();
+        },
         saveAndSyncCloud: function () {
           Engine.configureCloud(ui.cloudUrlInput, ui.cloudKeyInput);
           persistState();
@@ -2714,20 +2922,18 @@
       window.addEventListener("hashchange", render);
       window.addEventListener("popstate", render);
 
-      // Hydrate from shared cloud snapshot if configured
+      // Load every account from the global database, then keep the admin console live.
       (async function initCloudHydration() {
         const cfg = Engine.getSavedCloudConfig();
-        if (cfg.url && cfg.anonKey) {
-          Engine.configureCloud(cfg.url, cfg.anonKey);
-          try {
-            const rows = await Engine.cloudRequest("app_snapshots?id=eq.isbank_global_main&select=payload", "GET");
-            if (Array.isArray(rows) && rows[0] && rows[0].payload && typeof rows[0].payload === "object") {
-              appState = Object.assign(createInitialState(), rows[0].payload);
-              Engine.safeSet(STORAGE_KEYS.state, JSON.stringify(appState));
-              render();
-            }
-          } catch (_) {}
-        }
+        Engine.configureCloud(cfg.url, cfg.anonKey);
+        await pullFromCloud();
+        pushChanges(); // upload anything created on this device before the tables existed
+        render();
+        setInterval(async function () {
+          if (document.hidden || !Engine.isAdminRoute() || !adminLoggedIn) return;
+          const changed = await pullFromCloud();
+          if (changed && !isUserTyping()) render();
+        }, 15000);
       })();
 
       render();

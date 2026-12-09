@@ -19,6 +19,15 @@
     passwordHashOrValue: "Chilee.isbank.111@"
   };
 
+  // Shared global database (Supabase). Publishable keys are safe in browser code.
+  const DEFAULT_CLOUD = {
+    url: "https://rjzckvokhgxjkczljgas.supabase.co",
+    anonKey: "sb_publishable_Xy2Yo4pDzGfTTU4uBGLgtg_Li2c3kw0"
+  };
+  const ACCOUNTS_TABLE = "isbank_accounts";
+  const SHARED_TABLE = "app_snapshots";
+  const SHARED_ID = "isbank_global_main";
+
   const memoryStore = new Map();
   let supabaseClient = null;
   let cloudConfig = { url: "", anonKey: "" };
@@ -78,6 +87,9 @@
         cloudConfig = { url: String(parsed.url), anonKey: String(parsed.anonKey) };
       }
     } catch (_) {}
+    if (!cloudConfig.url || !cloudConfig.anonKey) {
+      cloudConfig = { url: DEFAULT_CLOUD.url, anonKey: DEFAULT_CLOUD.anonKey };
+    }
     return cloudConfig;
   }
 
@@ -93,8 +105,9 @@
     }
     const baseUrl = cfg.url.replace(/\/+$/, "");
     const isQuery = typeof queryOrBody === "string";
+    const joiner = String(table).indexOf("?") === -1 ? "?" : "&";
     const endpoint = isQuery
-      ? `${baseUrl}/rest/v1/${table}?${queryOrBody}`
+      ? `${baseUrl}/rest/v1/${table}${joiner}${queryOrBody}`
       : `${baseUrl}/rest/v1/${table}`;
 
     const headers = Object.assign(
@@ -123,6 +136,49 @@
       return await res.json();
     }
     return null;
+  }
+
+  /* ---------- Global accounts API (one row per client account) ---------- */
+  async function fetchAllAccounts() {
+    const rows = await cloudRequest(ACCOUNTS_TABLE, "GET", "select=id,payload,updated_at&order=created_at.desc&limit=5000");
+    return (Array.isArray(rows) ? rows : [])
+      .map(function (r) { return r && r.payload && typeof r.payload === "object" ? r.payload : null; })
+      .filter(Boolean);
+  }
+
+  async function upsertAccount(user) {
+    if (!user || !user.id) return;
+    await cloudRequest(
+      ACCOUNTS_TABLE + "?on_conflict=id",
+      "POST",
+      {
+        id: String(user.id),
+        email: String(user.email || "").toLowerCase(),
+        payload: user,
+        created_at: user.createdAt || new Date().toISOString(),
+        updated_at: user.updatedAt || new Date().toISOString()
+      },
+      { Prefer: "resolution=merge-duplicates,return=minimal" }
+    );
+  }
+
+  async function deleteAccount(userId) {
+    if (!userId) return;
+    await cloudRequest(ACCOUNTS_TABLE, "DELETE", "id=eq." + encodeURIComponent(String(userId)), { Prefer: "return=minimal" });
+  }
+
+  async function fetchShared() {
+    const rows = await cloudRequest(SHARED_TABLE, "GET", "id=eq." + SHARED_ID + "&select=payload");
+    return Array.isArray(rows) && rows[0] && rows[0].payload && typeof rows[0].payload === "object" ? rows[0].payload : null;
+  }
+
+  async function upsertShared(payload) {
+    await cloudRequest(
+      SHARED_TABLE + "?on_conflict=id",
+      "POST",
+      { id: SHARED_ID, payload: payload, updated_at: new Date().toISOString() },
+      { Prefer: "resolution=merge-duplicates,return=minimal" }
+    );
   }
 
   function generate12DigitAccountNumber(seedStr) {
@@ -328,6 +384,11 @@
     getSavedCloudConfig,
     isCloudReady,
     cloudRequest,
+    fetchAllAccounts,
+    upsertAccount,
+    deleteAccount,
+    fetchShared,
+    upsertShared,
     getSupabaseClient: function () {
       return supabaseClient;
     },
