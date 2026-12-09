@@ -1,0 +1,2737 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Isbank Global — 3D Private & Digital Banking</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/js/isbank-global.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { max-width: 100%; overflow-x: hidden; scroll-behavior: smooth; background-color: #060a13; color: #f8fafc; font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .perspective-1200 { perspective: 1200px; }
+    .preserve-3d { transform-style: preserve-3d; }
+    .backface-hidden { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .rotate-y-180 { transform: rotateY(180deg); }
+    .card-3d-shell {
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+      will-change: transform;
+    }
+    .card-3d-inner {
+      transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#060a13] text-slate-100 antialiased selection:bg-amber-400 selection:text-slate-950">
+  <div id="app-root"></div>
+
+  <script>
+    (function () {
+      const Engine = window.IsbankGlobalEngine;
+      const BANK = Engine.BANK_META;
+
+      const STORAGE_KEYS = {
+        state: "isbank_global_state_v3",
+        adminAuth: "isbank_global_admin_session_v3",
+        userSession: "isbank_global_user_session_v3"
+      };
+
+      const LANGUAGES = [
+        { code: "EN", label: "English", dir: "ltr" },
+        { code: "PL", label: "Polski", dir: "ltr" },
+        { code: "TR", label: "Türkçe", dir: "ltr" },
+        { code: "DE", label: "Deutsch", dir: "ltr" },
+        { code: "FR", label: "Français", dir: "ltr" },
+        { code: "ES", label: "Español", dir: "ltr" },
+        { code: "AR", label: "العربية", dir: "rtl" }
+      ];
+
+      const I18N = {
+        EN: {
+          nav_swap: "Crypto Swap",
+          nav_cards: "3D Cards",
+          nav_loans: "Loans",
+          nav_reviews: "Testimonials",
+          sign_in: "Sign In",
+          open_account: "Open Account",
+          hero_badge: "GLOBAL PRIVATE & DIGITAL BANKING",
+          hero_title: "Next-Generation 3D Banking Across Borders",
+          hero_sub: "Instant multi-currency transfers, live digital asset swap, bespoke metal & virtual cards, and transparent lending tailored for global clients.",
+          hero_cta_primary: "Create Account",
+          hero_cta_secondary: "Explore Crypto Desk",
+          stat_clearing_label: "Global Clearing",
+          stat_clearing_val: "24/7 Instant SWIFT",
+          stat_assets_label: "Supported Assets",
+          stat_assets_val: "Fiat + Top Crypto",
+          crypto_section_title: "Live Crypto Market Adverts & Instant Swap",
+          crypto_section_sub: "Real-time indicative rates across major digital assets with instant conversion preview.",
+          cards_section_title: "Bespoke 3D Credit & Debit Cards",
+          cards_section_sub: "Move your cursor or touch any card to inspect its 3D metallic finish, and tap Flip to view security details.",
+          loans_section_title: "Structured Loan Offers",
+          loans_section_sub: "Select a facility to inspect terms, APR, limits, and calculate estimated monthly repayments.",
+          reviews_section_title: "10 Worldwide Client Testimonials",
+          reviews_section_sub: "Verified feedback from clients across Europe, the Middle East, Asia, and the Americas."
+        },
+        PL: {
+          nav_swap: "Wymiana Krypto",
+          nav_cards: "Karty 3D",
+          nav_loans: "Kredyty",
+          nav_reviews: "Opinie",
+          sign_in: "Zaloguj się",
+          open_account: "Załóż konto",
+          hero_badge: "MIĘDZYNARODOWA BANKOWOŚĆ PRYWATNA I CYFROWA",
+          hero_title: "Nowoczesna Bankowość 3D Bez Granic",
+          hero_sub: "Natychmiastowe przelewy wielowalutowe, wymiana kryptowalut, karty metalowe i wirtualne oraz przejrzyste finansowanie.",
+          hero_cta_primary: "Utwórz konto",
+          hero_cta_secondary: "Kalkulator Krypto",
+          stat_clearing_label: "Rozliczenia Globalne",
+          stat_clearing_val: "24/7 Szybki SWIFT",
+          stat_assets_label: "Obsługiwane Aktywa",
+          stat_assets_val: "Waluty + Krypto",
+          crypto_section_title: "Kursy Kryptowalut na Żywo i Szybka Wymiana",
+          crypto_section_sub: "Aktualne kursy rynkowe i podgląd natychmiastowej wymiany aktywów cyfrowych.",
+          cards_section_title: "Karty Kredytowe i Debetowe 3D",
+          cards_section_sub: "Porusz kursorem lub dotknij kartę, aby zobaczyć efekt 3D i odwrócić ją jednym kliknięciem.",
+          loans_section_title: "Oferty Kredytowe",
+          loans_section_sub: "Wybierz ofertę, aby sprawdzić RRSO, limity oraz szacowaną ratę miesięczną.",
+          reviews_section_title: "10 Opinii Klientów z Całego Świata",
+          reviews_section_sub: "Opinie klientów z Europy, Bliskiego Wschodu, Azji i obu Ameryk."
+        },
+        TR: {
+          nav_swap: "Kripto Takas",
+          nav_cards: "3D Kartlar",
+          nav_loans: "Krediler",
+          nav_reviews: "Yorumlar",
+          sign_in: "Giriş Yap",
+          open_account: "Hesap Aç",
+          hero_badge: "KÜRESEL ÖZEL VE DİJİTAL BANKACILIK",
+          hero_title: "Sınır Ötesi Yeni Nesil 3D Bankacılık",
+          hero_sub: "Anlık çoklu döviz transferleri, canlı kripto takası, özel 3D kartlar ve şeffaf kredi çözümleri.",
+          hero_cta_primary: "Hesap Oluştur",
+          hero_cta_secondary: "Kripto Masası",
+          stat_clearing_label: "Küresel Takas",
+          stat_clearing_val: "7/24 Anlık SWIFT",
+          stat_assets_label: "Desteklenen Varlıklar",
+          stat_assets_val: "İtibari + Kripto",
+          crypto_section_title: "Canlı Kripto Fiyatları ve Anlık Takas",
+          crypto_section_sub: "Önde gelen kripto varlıklarda anlık fiyat duyuruları ve hızlı dönüşüm hesaplayıcı.",
+          cards_section_title: "Özel 3D Kredi ve Banka Kartları",
+          cards_section_sub: "3D metalik derinliği görmek için kartı hareket ettirin veya çevirmek için dokunun.",
+          loans_section_title: "Kredi Seçenekleri",
+          loans_section_sub: "Faiz oranlarını, limitleri ve tahmini aylık taksitleri incelemek için bir paket seçin.",
+          reviews_section_title: "Dünya Çapından 10 Müşteri Yorumu",
+          reviews_section_sub: "Avrupa, Orta Doğu, Asya ve Amerika kıtasından kullanıcı deneyimleri."
+        },
+        DE: {
+          nav_swap: "Krypto-Swap",
+          nav_cards: "3D-Karten",
+          nav_loans: "Kredite",
+          nav_reviews: "Stimmen",
+          sign_in: "Anmelden",
+          open_account: "Konto eröffnen",
+          hero_badge: "GLOBALES PRIVATE & DIGITAL BANKING",
+          hero_title: "3D-Banking der Nächsten Generation Weltweit",
+          hero_sub: "Sofortige Multi-Währungs-Transfers, Live-Krypto-Swap, exklusive 3D-Karten und flexible Finanzierungen.",
+          hero_cta_primary: "Konto erstellen",
+          hero_cta_secondary: "Krypto-Desk",
+          stat_clearing_label: "Globales Clearing",
+          stat_clearing_val: "24/7 Sofort-SWIFT",
+          stat_assets_label: "Unterstützte Werte",
+          stat_assets_val: "Fiat + Top-Krypto",
+          crypto_section_title: "Live-Krypto-Kurse & Sofort-Swap",
+          crypto_section_sub: "Aktuelle Marktpreise und direkte Umrechnung zwischen Fiat- und Krypto-Werten.",
+          cards_section_title: "3D-Kredit- & Debitkarten",
+          cards_section_sub: "Bewegen Sie den Zeiger oder tippen Sie auf eine Karte für die 3D-Ansicht und Rückseite.",
+          loans_section_title: "Kreditangebote",
+          loans_section_sub: "Wählen Sie ein Kreditmodell für Konditionen, Zinsen und monatliche Ratenberechnung.",
+          reviews_section_title: "10 Weltweite Kundenstimmen",
+          reviews_section_sub: "Erfahrungsberichte aus Europa, dem Nahen Osten, Asien und Amerika."
+        },
+        FR: {
+          nav_swap: "Swap Crypto",
+          nav_cards: "Cartes 3D",
+          nav_loans: "Crédits",
+          nav_reviews: "Avis",
+          sign_in: "Connexion",
+          open_account: "Ouvrir un compte",
+          hero_badge: "BANQUE PRIVÉE & NUMÉRIQUE MONDIALE",
+          hero_title: "Banque 3D Nouvelle Génération sans Frontières",
+          hero_sub: "Virements multidevises instantanés, échange crypto en direct, cartes 3D et offres de prêt claires.",
+          hero_cta_primary: "Créer un compte",
+          hero_cta_secondary: "Bureau Crypto",
+          stat_clearing_label: "Compensation Mondiale",
+          stat_clearing_val: "SWIFT Instantané 24/7",
+          stat_assets_label: "Actifs Pris en Charge",
+          stat_assets_val: "Fiat + Crypto Majeures",
+          crypto_section_title: "Cours Crypto en Direct & Swap Instantané",
+          crypto_section_sub: "Annonces de prix en temps réel et conversion immédiate sur les principales cryptomonnaies.",
+          cards_section_title: "Cartes Crédit & Débit 3D",
+          cards_section_sub: "Déplacez le curseur ou touchez une carte pour l'effet 3D et retournez-la d'un clic.",
+          loans_section_title: "Offres de Financement",
+          loans_section_sub: "Sélectionnez une option de prêt pour consulter le TAEG, les limites et les mensualités.",
+          reviews_section_title: "10 Témoignages Clients dans le Monde",
+          reviews_section_sub: "Retours clients d'Europe, du Moyen-Orient, d'Asie et des Amériques."
+        },
+        ES: {
+          nav_swap: "Swap Cripto",
+          nav_cards: "Tarjetas 3D",
+          nav_loans: "Préstamos",
+          nav_reviews: "Testimonios",
+          sign_in: "Iniciar sesión",
+          open_account: "Abrir cuenta",
+          hero_badge: "BANCA PRIVADA Y DIGITAL GLOBAL",
+          hero_title: "Banca 3D de Nueva Generación en Todo el Mundo",
+          hero_sub: "Transferencias multidivisa al instante, intercambio cripto en vivo, tarjetas 3D y préstamos flexibles.",
+          hero_cta_primary: "Crear cuenta",
+          hero_cta_secondary: "Mesa Cripto",
+          stat_clearing_label: "Compensación Global",
+          stat_clearing_val: "SWIFT 24/7 Al Instante",
+          stat_assets_label: "Activos Admitidos",
+          stat_assets_val: "Fiat + Top Cripto",
+          crypto_section_title: "Precios Cripto en Vivo y Swap Instantáneo",
+          crypto_section_sub: "Cotizaciones al momento y conversión rápida entre monedas fiduciarias y criptoactivos.",
+          cards_section_title: "Tarjetas 3D de Crédito y Débito",
+          cards_section_sub: "Mueve el cursor o toca cualquier tarjeta para ver el relieve 3D y girar su reverso.",
+          loans_section_title: "Opciones de Préstamo",
+          loans_section_sub: "Elige una opción para revisar tasas, montos y calcular cuotas mensuales estimadas.",
+          reviews_section_title: "10 Testimonios Globales de Clientes",
+          reviews_section_sub: "Experiencias de clientes en Europa, Oriente Medio, Asia y América."
+        },
+        AR: {
+          nav_swap: "مبادلة العملات الرقمية",
+          nav_cards: "بطاقات ثلاثية الأبعاد",
+          nav_loans: "القروض",
+          nav_reviews: "آراء العملاء",
+          sign_in: "تسجيل الدخول",
+          open_account: "فتح حساب",
+          hero_badge: "خدمات مصرفية خاصة ورقمية عالمية",
+          hero_title: "خدمات مصرفية ثلاثية الأبعاد بلا حدود",
+          hero_sub: "تحويلات متعددة العملات فورية، تبديل عملات رقمية مباشر، بطاقات 3D، وخيارات تمويل واضحة.",
+          hero_cta_primary: "إنشاء حساب",
+          hero_cta_secondary: "منصة العملات الرقمية",
+          stat_clearing_label: "المقاصة العالمية",
+          stat_clearing_val: "سويفت فوري 24/7",
+          stat_assets_label: "الأصول المدعومة",
+          stat_assets_val: "نقدية + رقمية",
+          crypto_section_title: "أسعار العملات الرقمية المباشرة والمبادلة الفورية",
+          crypto_section_sub: "إعلانات أسعار فورية وحاسبة تحويل سريعة لأبرز العملات الرقمية.",
+          cards_section_title: "بطاقات ائتمان وخصم 3D",
+          cards_section_sub: "حرّك المؤشر أو المس البطاقة لمعاينة العمق ثلاثي الأبعاد وقلب البطاقة.",
+          loans_section_title: "عروض القروض",
+          loans_section_sub: "اختر عرض قرض للاطلاع على الحدود والفائدة وحساب القسط الشهري التقديري.",
+          reviews_section_title: "10 شهادات عملاء حول العالم",
+          reviews_section_sub: "آراء عملاء من أوروبا والشرق الأوسط وآسيا والأمريكتين."
+        }
+      };
+
+      const CRYPTO_RATES = [
+        { symbol: "BTC", name: "Bitcoin", priceUsd: 94250, change24h: "+3.42%", badge: "bg-amber-500/20 text-amber-300 border-amber-400/30" },
+        { symbol: "ETH", name: "Ethereum", priceUsd: 3380, change24h: "+2.18%", badge: "bg-indigo-500/20 text-indigo-300 border-indigo-400/30" },
+        { symbol: "SOL", name: "Solana", priceUsd: 214, change24h: "+5.07%", badge: "bg-emerald-500/20 text-emerald-300 border-emerald-400/30" },
+        { symbol: "USDT", name: "Tether USD", priceUsd: 1.0, change24h: "0.00%", badge: "bg-teal-500/20 text-teal-300 border-teal-400/30" }
+      ];
+
+      const CARD_CATALOG = [
+        {
+          id: "card-obsidian",
+          name: "Obsidian Metal Infinite",
+          tier: "Metal Credit",
+          limitText: "Up to $250,000",
+          perks: "3.5% Global Cashback • Airport Lounge Access • Zero FX Markup",
+          gradient: "from-slate-900 via-zinc-800 to-amber-950",
+          accent: "text-amber-300",
+          last4: "8841",
+          expiry: "09/30"
+        },
+        {
+          id: "card-gold",
+          name: "Isbank Sovereign Gold",
+          tier: "Private Debit",
+          limitText: "Up to $100,000",
+          perks: "2.5% Rewards • Instant Crypto Settlement • Priority Concierge",
+          gradient: "from-amber-700 via-yellow-600 to-stone-900",
+          accent: "text-amber-100",
+          last4: "4029",
+          expiry: "11/29"
+        },
+        {
+          id: "card-sapphire",
+          name: "Sapphire Global Voyager",
+          tier: "Travel Credit",
+          limitText: "Up to $75,000",
+          perks: "Travel Medical Shield • Multi-Currency Wallet • 2.0% Travel Rebate",
+          gradient: "from-blue-900 via-indigo-900 to-slate-900",
+          accent: "text-sky-300",
+          last4: "7318",
+          expiry: "05/29"
+        },
+        {
+          id: "card-emerald",
+          name: "Emerald Digital Virtual",
+          tier: "Instant Virtual",
+          limitText: "Up to $50,000",
+          perks: "Apple/Google Pay Ready • Disposable Card Controls • 1.5% Cashback",
+          gradient: "from-emerald-900 via-teal-900 to-slate-950",
+          accent: "text-emerald-300",
+          last4: "5592",
+          expiry: "08/28"
+        }
+      ];
+
+      const LOAN_CATALOG = [
+        {
+          id: "loan-personal",
+          name: "Global Personal Premier Loan",
+          apr: 6.8,
+          minAmount: 2500,
+          maxAmount: 100000,
+          maxMonths: 60,
+          summary: "Unsecured personal financing with fixed monthly installments and zero early-settlement penalty."
+        },
+        {
+          id: "loan-business",
+          name: "Cross-Border Trade & Venture Line",
+          apr: 7.4,
+          minAmount: 10000,
+          maxAmount: 500000,
+          maxMonths: 84,
+          summary: "Working capital and international settlement credit structured for founders and exporters."
+        },
+        {
+          id: "loan-property",
+          name: "International Real Estate Mortgage",
+          apr: 4.9,
+          minAmount: 50000,
+          maxAmount: 1500000,
+          maxMonths: 240,
+          summary: "Long-term residential and commercial property financing across major global markets."
+        },
+        {
+          id: "loan-crypto",
+          name: "Digital Asset Backed Liquidity",
+          apr: 5.5,
+          minAmount: 1000,
+          maxAmount: 250000,
+          maxMonths: 36,
+          summary: "Unlock USD liquidity while retaining upside exposure on supported digital assets."
+        }
+      ];
+
+      const TESTIMONIALS_10 = [
+        { name: "Marek Zieliński", location: "Warsaw, Poland", role: "Logistics Director", quote: "Opening my account and managing EUR/USD/PLN settlements from one clean dashboard saved hours every week." },
+        { name: "Zeynep Kaya", location: "Istanbul, Türkiye", role: "Import Specialist", quote: "International transfers and crypto conversions are fast and straightforward with clear transaction receipts." },
+        { name: "Lukas Weber", location: "Zurich, Switzerland", role: "Wealth Advisor", quote: "The 3D card presentation, statement exports, and clear account balances give clients immediate confidence." },
+        { name: "Amira Al-Mansoor", location: "Dubai, UAE", role: "Venture Partner", quote: "Having both my main account balance and crypto balance visible together makes cross-border liquidity effortless." },
+        { name: "Claire Beaumont", location: "Lyon, France", role: "Architect", quote: "Custom PDF receipts with complete bank details make monthly accounting and client reimbursement clean." },
+        { name: "Mateo Herrera", location: "Madrid, Spain", role: "E-Commerce Founder", quote: "The loan calculator and card options helped me choose the exact facility my business needed." },
+        { name: "Kenji Takahashi", location: "Tokyo, Japan", role: "Software Consultant", quote: "Works smoothly on both my phone while traveling and my laptop at the office without layout issues." },
+        { name: "Hannah O'Connor", location: "Dublin, Ireland", role: "Medical Researcher", quote: "Savings interest options and instant utility/TV bill payments keep my personal finances organized in one place." },
+        { name: "Daniela Rossi", location: "Milan, Italy", role: "Boutique Buyer", quote: "Downloading branded PDF receipts and account statements for any selected period is fast and reliable." },
+        { name: "Samuel Boateng", location: "London, United Kingdom", role: "Fintech Analyst", quote: "Clear account numbers, instant swap previews, and responsive support make Isbank Global easy to use." }
+      ];
+
+      const SAVINGS_PLANS = [
+        { id: "sav-flex", name: "Global Flexible Vault", apy: 4.25, lockDays: 0, minDeposit: 250 },
+        { id: "sav-90", name: "90-Day Yield Reserve", apy: 5.6, lockDays: 90, minDeposit: 1000 },
+        { id: "sav-180", name: "180-Day Premier Term", apy: 6.85, lockDays: 180, minDeposit: 2500 }
+      ];
+
+      function defaultClearanceConfig() {
+        return {
+          enabled: true,
+          stages: [
+            { id: 1, label: "Primary Treasury Passphrase", code: "4821" },
+            { id: 2, label: "Beneficiary Compliance Key", code: "9104" },
+            { id: 3, label: "Cross-Border Settlement PIN", code: "3379" },
+            { id: 4, label: "Final Dispatch Authorization", code: "7652" }
+          ]
+        };
+      }
+
+      function createInitialState() {
+        return {
+          language: "EN",
+          adminCredentials: {
+            username: Engine.ADMIN_DEFAULTS.username,
+            password: Engine.ADMIN_DEFAULTS.passwordHashOrValue
+          },
+          users: [],
+          loans: [],
+          cards: [],
+          outboxEmails: []
+        };
+      }
+
+      function loadAppState() {
+        const raw = Engine.safeGet(STORAGE_KEYS.state);
+        if (!raw) return createInitialState();
+        try {
+          const parsed = JSON.parse(raw);
+          return Object.assign(createInitialState(), parsed || {});
+        } catch (_) {
+          return createInitialState();
+        }
+      }
+
+      let appState = loadAppState();
+      let currentUserEmail = Engine.safeGet(STORAGE_KEYS.userSession) || "";
+      let adminLoggedIn = Engine.safeGet(STORAGE_KEYS.adminAuth) === "true";
+
+      let ui = {
+        mobileMenuOpen: false,
+        modal: null, // 'signin' | 'signup' | 'forgot' | 'receipt' | null
+        selectedReceiptTx: null,
+        authNotice: "",
+        authError: "",
+        swapFrom: "BTC",
+        swapTo: "USDT",
+        swapAmount: "0.25",
+        selectedLoanId: LOAN_CATALOG[0].id,
+        loanSimAmount: 25000,
+        loanSimMonths: 36,
+        cardTilt: {},
+        cardFlipped: {},
+        // Dashboard state
+        dashTab: "overview", // 'overview' | 'transfer' | 'wallet' | 'cards' | 'loans' | 'savings' | 'bills' | 'history' | 'settings'
+        transferType: "LOCAL", // 'LOCAL' | 'INTERNATIONAL'
+        transferRecipientName: "",
+        transferRecipientAccount: "",
+        transferBankOrSwift: "",
+        transferAmount: "",
+        transferNarration: "",
+        transferStep: "FORM", // 'FORM' | 'CLEARANCE'
+        clearanceInputs: ["", "", "", ""],
+        transferFeedback: "",
+        walletAmount: "500",
+        walletNarration: "",
+        walletWithdrawTarget: "CRYPTO_BTC",
+        walletWithdrawAddress: "",
+        walletFeedback: "",
+        orderCardId: CARD_CATALOG[0].id,
+        orderCardPin: "",
+        loanAppId: LOAN_CATALOG[0].id,
+        loanAppAmount: "15000",
+        loanAppMonths: "24",
+        loanAppPurpose: "",
+        savingsPlanId: SAVINGS_PLANS[0].id,
+        savingsAmount: "1000",
+        billCategory: "ELECTRICITY",
+        billProvider: "Vattenfall Global Grid",
+        billMeterOrAccount: "",
+        billAmount: "",
+        billNarration: "",
+        selectedTxIds: [],
+        statementFrom: "",
+        statementTo: "",
+        // Admin state
+        adminTab: "users", // 'users' | 'clearance' | 'ledger' | 'approvals' | 'emails' | 'security'
+        selectedAdminUserId: "",
+        clearanceDraft: null,
+        ledgerUserId: "",
+        ledgerDirection: "CREDIT",
+        ledgerAmount: "",
+        ledgerDateTime: new Date().toISOString().slice(0, 16),
+        ledgerNarration: "",
+        adminFeedback: "",
+        adminError: "",
+        adminNewPassword: "",
+        adminConfirmPassword: "",
+        cloudUrlInput: Engine.getSavedCloudConfig().url || "",
+        cloudKeyInput: Engine.getSavedCloudConfig().anonKey || ""
+      };
+
+      function persistState() {
+        Engine.safeSet(STORAGE_KEYS.state, JSON.stringify(appState));
+        const cfg = Engine.getSavedCloudConfig();
+        if (cfg.url && cfg.anonKey) {
+          Engine.cloudRequest("app_snapshots", "POST", {
+            id: "isbank_global_main",
+            payload: appState,
+            updated_at: new Date().toISOString()
+          }, { Prefer: "resolution=merge-duplicates,return=minimal" }).catch(function () {});
+        }
+      }
+
+      function getCurrentUser() {
+        if (!currentUserEmail) return null;
+        return appState.users.find(function (u) {
+          return String(u.email || "").toLowerCase() === String(currentUserEmail).toLowerCase();
+        }) || null;
+      }
+
+      function recordEmailNotification(toEmail, subject, bodyText) {
+        const entry = {
+          id: "EML-" + Math.random().toString(36).slice(2, 8).toUpperCase(),
+          to: toEmail,
+          subject: subject,
+          body: bodyText,
+          sentAt: new Date().toISOString().replace("T", " ").slice(0, 19) + " UTC"
+        };
+        appState.outboxEmails.unshift(entry);
+        return entry;
+      }
+
+      function addUserTransaction(user, txData) {
+        if (!user) return null;
+        if (!Array.isArray(user.transactions)) user.transactions = [];
+        const tx = {
+          id: "TXN-" + Math.random().toString(36).slice(2, 8).toUpperCase(),
+          type: txData.type || "TRANSFER",
+          amount: Number(txData.amount || 0),
+          currency: txData.currency || "USD",
+          description: txData.description || txData.narration || "Account Activity",
+          narration: txData.narration || txData.description || "Account Activity",
+          date: txData.date || new Date().toISOString().replace("T", " ").slice(0, 19),
+          status: txData.status || "COMPLETED"
+        };
+        user.transactions.unshift(tx);
+        return tx;
+      }
+
+      function computeCryptoBalanceUsd(user) {
+        if (!user || !user.cryptoBalances) return 0;
+        let total = 0;
+        CRYPTO_RATES.forEach(function (asset) {
+          const qty = Number(user.cryptoBalances[asset.symbol] || 0);
+          if (Number.isFinite(qty) && qty > 0) {
+            total += qty * asset.priceUsd;
+          }
+        });
+        return total;
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? "" : str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function t(key) {
+        const langPack = I18N[appState.language] || I18N.EN;
+        return langPack[key] || I18N.EN[key] || key;
+      }
+
+      function handleCardMove(cardKey, clientX, clientY, rect) {
+        if (!rect || !rect.width || !rect.height) return;
+        const px = (clientX - rect.left) / rect.width - 0.5;
+        const py = (clientY - rect.top) / rect.height - 0.5;
+        ui.cardTilt[cardKey] = {
+          rx: (-py * 18).toFixed(2),
+          ry: (px * 22).toFixed(2)
+        };
+        const el = document.getElementById("tilt-shell-" + cardKey);
+        if (el) {
+          const isFlipped = Boolean(ui.cardFlipped[cardKey]);
+          el.style.transform = `rotateX(${ui.cardTilt[cardKey].rx}deg) rotateY(${ui.cardTilt[cardKey].ry}deg) ${isFlipped ? "scale(1.02)" : "scale(1.01)"}`;
+        }
+      }
+
+      function resetCardTilt(cardKey) {
+        ui.cardTilt[cardKey] = { rx: 0, ry: 0 };
+        const el = document.getElementById("tilt-shell-" + cardKey);
+        if (el) {
+          el.style.transform = "rotateX(0deg) rotateY(0deg) scale(1)";
+        }
+      }
+
+      function toggleCardFlip(cardKey) {
+        ui.cardFlipped[cardKey] = !ui.cardFlipped[cardKey];
+        render();
+      }
+
+      function render3DCardHtml(options) {
+        const cardKey = options.cardKey;
+        const cardName = options.cardName || "Isbank Global Metal";
+        const tierLabel = options.tierLabel || "PRIVATE BANKING";
+        const holderName = options.holderName || "ISBANK GLOBAL";
+        const last4 = options.last4 || "8841";
+        const expiry = options.expiry || "09/30";
+        const gradientClass = options.gradient || "from-slate-900 via-zinc-800 to-amber-950";
+        const accentClass = options.accent || "text-amber-300";
+        const isFlipped = Boolean(ui.cardFlipped[cardKey]);
+
+        return `
+          <div class="perspective-1200 select-none">
+            <div
+              id="tilt-shell-${escapeHtml(cardKey)}"
+              class="card-3d-shell preserve-3d relative w-full h-52 sm:h-56 rounded-2xl cursor-pointer shadow-2xl"
+              onmousemove="window.__isbankApp.onCardMouseMove(event, '${escapeHtml(cardKey)}')"
+              onmouseleave="window.__isbankApp.onCardMouseLeave('${escapeHtml(cardKey)}')"
+              ontouchmove="window.__isbankApp.onCardTouchMove(event, '${escapeHtml(cardKey)}')"
+              ontouchend="window.__isbankApp.onCardMouseLeave('${escapeHtml(cardKey)}')"
+              onclick="window.__isbankApp.onCardClick('${escapeHtml(cardKey)}')"
+            >
+              <div class="card-3d-inner relative w-full h-full ${isFlipped ? "rotate-y-180" : ""}">
+                <!-- FRONT -->
+                <div class="backface-hidden absolute inset-0 rounded-2xl bg-gradient-to-br ${escapeHtml(gradientClass)} border border-amber-300/25 p-5 sm:p-6 flex flex-col justify-between overflow-hidden">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <div class="text-[10px] tracking-[0.22em] uppercase ${escapeHtml(accentClass)} font-semibold">${escapeHtml(tierLabel)}</div>
+                      <div class="text-base sm:text-lg font-bold text-white mt-0.5">${escapeHtml(cardName)}</div>
+                    </div>
+                    <div class="w-10 h-7 rounded-md bg-gradient-to-tr from-amber-300/70 to-yellow-100/80 border border-amber-100/50 flex items-center justify-center text-[9px] font-bold text-slate-900">
+                      EMV
+                    </div>
+                  </div>
+
+                  <div class="my-1 flex items-center justify-between text-slate-200/90 font-mono text-sm sm:text-base tracking-widest">
+                    <span>•••• •••• •••• ${escapeHtml(last4)}</span>
+                    <span class="text-xs text-slate-300">EXP ${escapeHtml(expiry)}</span>
+                  </div>
+
+                  <div class="flex items-end justify-between gap-2">
+                    <div>
+                      <div class="text-[9px] uppercase tracking-widest text-slate-400">Cardholder</div>
+                      <div class="text-xs sm:text-sm font-semibold tracking-wider text-white uppercase">${escapeHtml(holderName)}</div>
+                    </div>
+                    <span class="text-[11px] px-2.5 py-1 rounded-full bg-white/10 text-amber-200 border border-white/10">
+                      Tap to Flip
+                    </span>
+                  </div>
+                </div>
+
+                <!-- BACK -->
+                <div class="backface-hidden rotate-y-180 absolute inset-0 rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-zinc-900 border border-amber-300/30 p-5 sm:p-6 flex flex-col justify-between">
+                  <div class="w-full h-9 bg-slate-950/90 border-y border-white/10 -mx-5 sm:-mx-6 px-5 sm:px-6"></div>
+                  <div class="flex items-center justify-between gap-3 bg-white/95 text-slate-900 px-3 py-2 rounded-lg">
+                    <span class="text-[11px] font-mono tracking-wider truncate">AUTHORIZED SIGNATURE • ISBANK GLOBAL</span>
+                    <span class="text-xs font-mono font-bold bg-slate-200 px-2 py-0.5 rounded">CVV •••</span>
+                  </div>
+                  <div class="flex items-center justify-between text-[11px] text-slate-400">
+                    <span>${escapeHtml(BANK.email)}</span>
+                    <span class="text-amber-300 font-medium">Tap for Front</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderHeader() {
+        const langObj = LANGUAGES.find(function (l) { return l.code === appState.language; }) || LANGUAGES[0];
+        document.documentElement.lang = langObj.code.toLowerCase();
+        document.documentElement.dir = langObj.dir;
+
+        const user = getCurrentUser();
+        const isAdminView = Engine.isAdminRoute();
+
+        return `
+          <header class="sticky top-0 z-40 glass-panel border-b border-white/10">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+              <a href="#top" onclick="window.__isbankApp.goHome(event)" class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 font-black flex items-center justify-center text-sm shrink-0 shadow-lg">
+                  IG
+                </div>
+                <div class="truncate">
+                  <div class="font-bold text-sm sm:text-base tracking-tight text-white truncate">${escapeHtml(BANK.name)}</div>
+                  <div class="text-[10px] text-amber-300/90 tracking-wider uppercase truncate">3D Private Banking</div>
+                </div>
+              </a>
+
+              <nav class="hidden lg:flex items-center gap-6 text-sm text-slate-300">
+                <a href="#crypto-desk" class="hover:text-amber-300 transition">${escapeHtml(t("nav_swap"))}</a>
+                <a href="#cards-3d" class="hover:text-amber-300 transition">${escapeHtml(t("nav_cards"))}</a>
+                <a href="#loans-desk" class="hover:text-amber-300 transition">${escapeHtml(t("nav_loans"))}</a>
+                <a href="#testimonials-10" class="hover:text-amber-300 transition">${escapeHtml(t("nav_reviews"))}</a>
+              </nav>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <select
+                  aria-label="Language Selector"
+                  onchange="window.__isbankApp.setLanguage(this.value)"
+                  class="bg-slate-900/90 border border-white/15 text-slate-100 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-amber-400"
+                >
+                  ${LANGUAGES.map(function (l) {
+                    return `<option value="${l.code}" ${appState.language === l.code ? "selected" : ""}>${l.code} — ${l.label}</option>`;
+                  }).join("")}
+                </select>
+
+                ${
+                  isAdminView && adminLoggedIn
+                    ? `<button onclick="window.__isbankApp.logoutAdmin()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 text-rose-200 border border-rose-400/30 hover:bg-rose-500/30">Admin Sign Out</button>`
+                    : user
+                    ? `<button onclick="window.__isbankApp.logoutUser()" class="hidden sm:inline-flex px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/10 text-white hover:bg-white/15">Sign Out</button>`
+                    : `
+                      <button onclick="window.__isbankApp.openModal('signin')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-amber-300 border border-white/15">${escapeHtml(t("sign_in"))}</button>
+                      <button onclick="window.__isbankApp.openModal('signup')" class="hidden sm:inline-flex px-3.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 transition">${escapeHtml(t("open_account"))}</button>
+                    `
+                }
+
+                <button
+                  aria-label="Toggle Menu"
+                  onclick="window.__isbankApp.toggleMobileMenu()"
+                  class="lg:hidden w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center text-white"
+                >
+                  ${ui.mobileMenuOpen ? "✕" : "☰"}
+                </button>
+              </div>
+            </div>
+
+            ${
+              ui.mobileMenuOpen
+                ? `
+                  <div class="lg:hidden border-t border-white/10 bg-slate-950/95 px-4 py-4 space-y-2.5 text-sm">
+                    <a href="#crypto-desk" onclick="window.__isbankApp.closeMobileMenu()" class="block py-1.5 text-slate-200 hover:text-amber-300">${escapeHtml(t("nav_swap"))}</a>
+                    <a href="#cards-3d" onclick="window.__isbankApp.closeMobileMenu()" class="block py-1.5 text-slate-200 hover:text-amber-300">${escapeHtml(t("nav_cards"))}</a>
+                    <a href="#loans-desk" onclick="window.__isbankApp.closeMobileMenu()" class="block py-1.5 text-slate-200 hover:text-amber-300">${escapeHtml(t("nav_loans"))}</a>
+                    <a href="#testimonials-10" onclick="window.__isbankApp.closeMobileMenu()" class="block py-1.5 text-slate-200 hover:text-amber-300">${escapeHtml(t("nav_reviews"))}</a>
+                    ${
+                      !user
+                        ? `<div class="pt-2 flex gap-2">
+                             <button onclick="window.__isbankApp.closeMobileMenu(); window.__isbankApp.openModal('signin')" class="flex-1 py-2 rounded-lg border border-white/15 text-xs font-semibold">${escapeHtml(t("sign_in"))}</button>
+                             <button onclick="window.__isbankApp.closeMobileMenu(); window.__isbankApp.openModal('signup')" class="flex-1 py-2 rounded-lg bg-amber-400 text-slate-950 text-xs font-bold">${escapeHtml(t("open_account"))}</button>
+                           </div>`
+                        : `<button onclick="window.__isbankApp.closeMobileMenu(); window.__isbankApp.logoutUser()" class="w-full py-2 rounded-lg bg-rose-500/20 text-rose-200 text-xs font-semibold">Sign Out</button>`
+                    }
+                  </div>
+                `
+                : ""
+            }
+          </header>
+        `;
+      }
+
+      function renderHomepage() {
+        const fromAsset = CRYPTO_RATES.find(function (c) { return c.symbol === ui.swapFrom; }) || CRYPTO_RATES[0];
+        const toAsset = CRYPTO_RATES.find(function (c) { return c.symbol === ui.swapTo; }) || CRYPTO_RATES[3];
+        const amt = Math.max(0, Number(ui.swapAmount || 0));
+        const converted = fromAsset.symbol === toAsset.symbol ? amt : (amt * fromAsset.priceUsd) / toAsset.priceUsd;
+
+        const selectedLoan = LOAN_CATALOG.find(function (l) { return l.id === ui.selectedLoanId; }) || LOAN_CATALOG[0];
+        const p = Math.max(100, Number(ui.loanSimAmount || selectedLoan.minAmount));
+        const n = Math.max(1, Number(ui.loanSimMonths || 24));
+        const monthlyRate = selectedLoan.apr / 100 / 12;
+        const estMonthly =
+          monthlyRate === 0
+            ? p / n
+            : (p * monthlyRate * Math.pow(1 + monthlyRate, n)) / (Math.pow(1 + monthlyRate, n) - 1);
+
+        return `
+          <main id="top">
+            <!-- HERO -->
+            <section class="relative overflow-hidden py-12 sm:py-16 lg:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+                <div class="lg:col-span-7 space-y-5">
+                  <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-300 text-xs font-semibold tracking-wider">
+                    ${escapeHtml(t("hero_badge"))}
+                  </div>
+                  <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">
+                    ${escapeHtml(t("hero_title"))}
+                  </h1>
+                  <p class="text-slate-300 text-sm sm:text-base max-w-2xl leading-relaxed">
+                    ${escapeHtml(t("hero_sub"))}
+                  </p>
+
+                  <div class="flex flex-wrap gap-3 pt-1">
+                    <button onclick="window.__isbankApp.openModal('signup')" class="px-5 py-3 rounded-xl bg-amber-400 text-slate-950 font-bold text-sm hover:bg-amber-300 transition shadow-lg">
+                      ${escapeHtml(t("hero_cta_primary"))}
+                    </button>
+                    <a href="#crypto-desk" class="px-5 py-3 rounded-xl bg-white/10 text-white font-semibold text-sm hover:bg-white/15 border border-white/10 transition">
+                      ${escapeHtml(t("hero_cta_secondary"))}
+                    </a>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 max-w-xl">
+                    <div class="glass-panel rounded-xl p-4">
+                      <div class="text-xs text-slate-400">${escapeHtml(t("stat_clearing_label"))}</div>
+                      <div class="text-base sm:text-lg font-bold text-amber-300 mt-1">${escapeHtml(t("stat_clearing_val"))}</div>
+                    </div>
+                    <div class="glass-panel rounded-xl p-4">
+                      <div class="text-xs text-slate-400">${escapeHtml(t("stat_assets_label"))}</div>
+                      <div class="text-base sm:text-lg font-bold text-emerald-300 mt-1">${escapeHtml(t("stat_assets_val"))}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="lg:col-span-5">
+                  ${render3DCardHtml({
+                    cardKey: "hero-3d",
+                    cardName: "Isbank Global Reserve",
+                    tierLabel: "GLOBAL PRIVATE BANK",
+                    holderName: "ISBANK GLOBAL",
+                    last4: "9024",
+                    expiry: "12/30",
+                    gradient: "from-amber-700 via-slate-900 to-indigo-950",
+                    accent: "text-amber-300"
+                  })}
+                </div>
+              </div>
+            </section>
+
+            <!-- LIVE CRYPTO ADVERTS & SWAP -->
+            <section id="crypto-desk" class="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-white/10">
+              <div class="mb-8">
+                <h2 class="text-2xl sm:text-3xl font-bold text-white">${escapeHtml(t("crypto_section_title"))}</h2>
+                <p class="text-slate-400 text-sm mt-1">${escapeHtml(t("crypto_section_sub"))}</p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                ${CRYPTO_RATES.map(function (c) {
+                  return `
+                    <div class="glass-panel rounded-2xl p-4 flex flex-col justify-between">
+                      <div class="flex items-center justify-between gap-2">
+                        <div>
+                          <div class="text-sm font-bold text-white">${escapeHtml(c.symbol)}</div>
+                          <div class="text-xs text-slate-400">${escapeHtml(c.name)}</div>
+                        </div>
+                        <span class="text-xs font-semibold px-2.5 py-1 rounded-full border ${c.badge}">${escapeHtml(c.change24h)}</span>
+                      </div>
+                      <div class="text-xl font-extrabold text-amber-300 mt-4">${escapeHtml(Engine.formatMoney(c.priceUsd, "USD"))}</div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+
+              <div class="glass-panel rounded-2xl p-5 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                <div>
+                  <label class="block text-xs text-slate-400 mb-1.5">Amount to Swap</label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    value="${escapeHtml(ui.swapAmount)}"
+                    oninput="window.__isbankApp.setSwapField('swapAmount', this.value)"
+                    class="w-full rounded-xl bg-slate-950/90 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-xs text-slate-400 mb-1.5">From</label>
+                    <select
+                      onchange="window.__isbankApp.setSwapField('swapFrom', this.value)"
+                      class="w-full rounded-xl bg-slate-950/90 border border-white/15 px-3 py-2.5 text-sm text-white"
+                    >
+                      ${CRYPTO_RATES.map(function (c) {
+                        return `<option value="${c.symbol}" ${ui.swapFrom === c.symbol ? "selected" : ""}>${c.symbol}</option>`;
+                      }).join("")}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs text-slate-400 mb-1.5">To</label>
+                    <select
+                      onchange="window.__isbankApp.setSwapField('swapTo', this.value)"
+                      class="w-full rounded-xl bg-slate-950/90 border border-white/15 px-3 py-2.5 text-sm text-white"
+                    >
+                      ${CRYPTO_RATES.map(function (c) {
+                        return `<option value="${c.symbol}" ${ui.swapTo === c.symbol ? "selected" : ""}>${c.symbol}</option>`;
+                      }).join("")}
+                    </select>
+                  </div>
+                </div>
+                <div class="rounded-xl bg-slate-950/80 border border-amber-400/25 p-3.5">
+                  <div class="text-xs text-slate-400">Estimated Output (${escapeHtml(toAsset.symbol)})</div>
+                  <div class="text-lg font-bold text-amber-300 mt-0.5">
+                    ${escapeHtml(converted.toLocaleString("en-US", { maximumFractionDigits: 6 }))} ${escapeHtml(toAsset.symbol)}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 3D CREDIT & DEBIT CARDS -->
+            <section id="cards-3d" class="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-white/10">
+              <div class="mb-8">
+                <h2 class="text-2xl sm:text-3xl font-bold text-white">${escapeHtml(t("cards_section_title"))}</h2>
+                <p class="text-slate-400 text-sm mt-1">${escapeHtml(t("cards_section_sub"))}</p>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                ${CARD_CATALOG.map(function (card) {
+                  return `
+                    <div class="glass-panel rounded-2xl p-5 space-y-4">
+                      ${render3DCardHtml({
+                        cardKey: card.id,
+                        cardName: card.name,
+                        tierLabel: card.tier,
+                        holderName: "ISBANK GLOBAL",
+                        last4: card.last4,
+                        expiry: card.expiry,
+                        gradient: card.gradient,
+                        accent: card.accent
+                      })}
+                      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div>
+                          <div class="text-base font-bold text-white">${escapeHtml(card.name)}</div>
+                          <div class="text-xs text-slate-400">${escapeHtml(card.perks)}</div>
+                        </div>
+                        <button
+                          onclick="window.__isbankApp.applyForCardFromHome('${escapeHtml(card.id)}')"
+                          class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold hover:bg-amber-300 transition"
+                        >
+                          Apply (${escapeHtml(card.limitText)})
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            </section>
+
+            <!-- LOAN OFFERS -->
+            <section id="loans-desk" class="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-white/10">
+              <div class="mb-8">
+                <h2 class="text-2xl sm:text-3xl font-bold text-white">${escapeHtml(t("loans_section_title"))}</h2>
+                <p class="text-slate-400 text-sm mt-1">${escapeHtml(t("loans_section_sub"))}</p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                ${LOAN_CATALOG.map(function (loan) {
+                  const active = loan.id === selectedLoan.id;
+                  return `
+                    <div
+                      onclick="window.__isbankApp.selectLoanOffer('${escapeHtml(loan.id)}')"
+                      class="cursor-pointer rounded-2xl p-4 border transition ${
+                        active
+                          ? "bg-amber-400/10 border-amber-400"
+                          : "glass-panel border-white/10 hover:border-white/25"
+                      }"
+                    >
+                      <div class="text-xs font-semibold text-amber-300">${escapeHtml(loan.apr)}% APR</div>
+                      <div class="text-base font-bold text-white mt-1">${escapeHtml(loan.name)}</div>
+                      <div class="text-xs text-slate-400 mt-2">${escapeHtml(loan.summary)}</div>
+                      <div class="text-xs text-slate-300 mt-3 font-medium">
+                        ${escapeHtml(Engine.formatMoney(loan.minAmount, "USD"))} – ${escapeHtml(Engine.formatMoney(loan.maxAmount, "USD"))}
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+
+              <div class="glass-panel rounded-2xl p-5 sm:p-6 grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                <div>
+                  <label class="block text-xs text-slate-400 mb-1.5">Selected Facility</label>
+                  <div class="text-sm font-bold text-white py-2">${escapeHtml(selectedLoan.name)} (${escapeHtml(selectedLoan.apr)}% APR)</div>
+                </div>
+                <div>
+                  <label class="block text-xs text-slate-400 mb-1.5">Loan Amount (USD)</label>
+                  <input
+                    type="number"
+                    min="${selectedLoan.minAmount}"
+                    max="${selectedLoan.maxAmount}"
+                    value="${escapeHtml(p)}"
+                    oninput="window.__isbankApp.setLoanSim('loanSimAmount', this.value)"
+                    class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs text-slate-400 mb-1.5">Term (Months)</label>
+                  <input
+                    type="number"
+                    min="3"
+                    max="${selectedLoan.maxMonths}"
+                    value="${escapeHtml(n)}"
+                    oninput="window.__isbankApp.setLoanSim('loanSimMonths', this.value)"
+                    class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div class="flex items-center justify-between gap-3 rounded-xl bg-slate-950/85 border border-amber-400/25 p-3.5">
+                  <div>
+                    <div class="text-xs text-slate-400">Est. Monthly Payment</div>
+                    <div class="text-lg font-extrabold text-amber-300">${escapeHtml(Engine.formatMoney(estMonthly, "USD"))}</div>
+                  </div>
+                  <button onclick="window.__isbankApp.openModal('signup')" class="px-3 py-2 rounded-lg bg-amber-400 text-slate-950 text-xs font-bold hover:bg-amber-300">
+                    Apply
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <!-- 10 WORLDWIDE TESTIMONIALS -->
+            <section id="testimonials-10" class="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-white/10">
+              <div class="mb-8">
+                <h2 class="text-2xl sm:text-3xl font-bold text-white">${escapeHtml(t("reviews_section_title"))}</h2>
+                <p class="text-slate-400 text-sm mt-1">${escapeHtml(t("reviews_section_sub"))}</p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                ${TESTIMONIALS_10.map(function (item, idx) {
+                  return `
+                    <article class="glass-panel rounded-2xl p-4 flex flex-col justify-between">
+                      <div>
+                        <div class="text-[11px] font-semibold text-amber-300 mb-2">#${idx + 1} • ${escapeHtml(item.location)}</div>
+                        <p class="text-xs text-slate-300 leading-relaxed">"${escapeHtml(item.quote)}"</p>
+                      </div>
+                      <div class="mt-4 pt-3 border-t border-white/10">
+                        <div class="text-xs font-bold text-white">${escapeHtml(item.name)}</div>
+                        <div class="text-[11px] text-slate-400">${escapeHtml(item.role)}</div>
+                      </div>
+                    </article>
+                  `;
+                }).join("")}
+              </div>
+            </section>
+          </main>
+        `;
+      }
+
+      function renderDashboard() {
+        const user = getCurrentUser();
+        if (!user) {
+          return renderHomepage();
+        }
+
+        if (!user.clearance) user.clearance = defaultClearanceConfig();
+        if (!user.cryptoBalances) user.cryptoBalances = { BTC: 0.15, ETH: 1.25, SOL: 10, USDT: 1500 };
+        if (!Array.isArray(user.transactions)) user.transactions = [];
+        if (!Array.isArray(user.savings)) user.savings = [];
+
+        const cryptoUsdVal = computeCryptoBalanceUsd(user);
+        const mainBalance = Number(user.balanceUsd || 0);
+        const userCards = appState.cards.filter(function (c) { return c.userId === user.id; });
+        const userLoans = appState.loans.filter(function (l) { return l.userId === user.id; });
+
+        const tabs = [
+          { id: "overview", label: "Overview & 3D Cards" },
+          { id: "transfer", label: "Transfer (Local / Int'l)" },
+          { id: "wallet", label: "Add Money / Withdraw / Crypto" },
+          { id: "cards", label: "Card Orders" },
+          { id: "loans", label: "Loan Applications" },
+          { id: "savings", label: "Savings Vaults" },
+          { id: "bills", label: "Electricity & TV Cable" },
+          { id: "history", label: "History, Receipts & Statements" },
+          { id: "settings", label: "Profile & Security" }
+        ];
+
+        const filteredHistory = user.transactions.filter(function (tx) {
+          const d = String(tx.date || "").slice(0, 10);
+          if (ui.statementFrom && d && d < ui.statementFrom) return false;
+          if (ui.statementTo && d && d > ui.statementTo) return false;
+          return true;
+        });
+
+        return `
+          <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+            <!-- TOP ACCOUNT SUMMARY BAR -->
+            <div class="glass-panel rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+              <div class="flex items-center gap-4">
+                ${
+                  user.avatarUrl
+                    ? `<img src="${escapeHtml(user.avatarUrl)}" alt="Profile" class="w-14 h-14 rounded-2xl object-cover border border-amber-400/40 shrink-0" />`
+                    : `<div class="w-14 h-14 rounded-2xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-amber-300 font-bold text-lg shrink-0">${escapeHtml((user.fullName || "IG").slice(0, 2).toUpperCase())}</div>`
+                }
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h1 class="text-xl sm:text-2xl font-bold text-white">${escapeHtml(user.fullName)}</h1>
+                    <span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 uppercase">${escapeHtml(user.status || "APPROVED")}</span>
+                  </div>
+                  <div class="text-xs text-slate-400 mt-1 font-mono">
+                    12-Digit Account No.: <span class="text-amber-300 font-bold">${escapeHtml(user.accountNumber)}</span> • ${escapeHtml(user.accountType || "Private Checking")}
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 lg:min-w-[420px]">
+                <div class="rounded-xl bg-slate-950/90 border border-white/10 p-3.5">
+                  <div class="text-xs text-slate-400">Main Account Balance (USD)</div>
+                  <div class="text-xl font-extrabold text-white mt-0.5">${escapeHtml(Engine.formatMoney(mainBalance, "USD"))}</div>
+                </div>
+                <div class="rounded-xl bg-slate-950/90 border border-amber-400/25 p-3.5">
+                  <div class="text-xs text-slate-400">Crypto Currency Balance (Est. USD)</div>
+                  <div class="text-xl font-extrabold text-amber-300 mt-0.5">${escapeHtml(Engine.formatMoney(cryptoUsdVal, "USD"))}</div>
+                  <div class="text-[11px] text-slate-400 mt-1 font-mono">
+                    BTC: ${escapeHtml(Number(user.cryptoBalances.BTC || 0).toFixed(4))} | ETH: ${escapeHtml(Number(user.cryptoBalances.ETH || 0).toFixed(3))} | USDT: ${escapeHtml(Number(user.cryptoBalances.USDT || 0).toFixed(2))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- NAVIGATION TABS -->
+            <div class="flex flex-wrap gap-2">
+              ${tabs.map(function (tab) {
+                const active = ui.dashTab === tab.id;
+                return `
+                  <button
+                    onclick="window.__isbankApp.setDashTab('${tab.id}')"
+                    class="px-3.5 py-2 rounded-xl text-xs font-semibold transition ${
+                      active
+                        ? "bg-amber-400 text-slate-950 font-bold"
+                        : "bg-slate-900/80 text-slate-300 hover:bg-slate-800 border border-white/10"
+                    }"
+                  >
+                    ${escapeHtml(tab.label)}
+                  </button>
+                `;
+              }).join("")}
+            </div>
+
+            <!-- TAB CONTENT -->
+            ${
+              ui.dashTab === "overview"
+                ? `
+                  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    ${render3DCardHtml({
+                      cardKey: "dash-primary-card",
+                      cardName: "Isbank Global Private Card",
+                      tierLabel: user.accountType || "ACTIVE CLIENT CARD",
+                      holderName: user.fullName || "ACCOUNT HOLDER",
+                      last4: String(user.accountNumber || "8841").slice(-4),
+                      expiry: "12/29",
+                      gradient: "from-slate-900 via-amber-950 to-slate-950",
+                      accent: "text-amber-300"
+                    })}
+                    <div class="glass-panel rounded-2xl p-5 space-y-3">
+                      <h2 class="text-base font-bold text-white">Recent Account Activity</h2>
+                      ${
+                        user.transactions.length === 0
+                          ? `<p class="text-xs text-slate-400">No transactions recorded yet.</p>`
+                          : user.transactions.slice(0, 6).map(function (tx) {
+                              const pos = Number(tx.amount) >= 0;
+                              return `
+                                <div onclick="window.__isbankApp.openReceiptModal('${escapeHtml(tx.id)}')" class="cursor-pointer flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-950/75 hover:bg-slate-900 border border-white/10 transition">
+                                  <div class="min-w-0">
+                                    <div class="text-xs font-bold text-white truncate">${escapeHtml(tx.description)}</div>
+                                    <div class="text-[11px] text-slate-400">${escapeHtml(tx.type)} • ${escapeHtml(tx.date)}</div>
+                                  </div>
+                                  <div class="text-xs font-bold shrink-0 ${pos ? "text-emerald-400" : "text-rose-400"}">
+                                    ${pos ? "+" : ""}${escapeHtml(Engine.formatMoney(tx.amount, tx.currency || "USD"))}
+                                  </div>
+                                </div>
+                              `;
+                            }).join("")
+                      }
+                    </div>
+                  </div>
+                `
+                : ""
+            }
+
+            ${
+              ui.dashTab === "transfer"
+                ? `
+                  <div class="glass-panel rounded-2xl p-5 sm:p-6 max-w-2xl space-y-4">
+                    <h2 class="text-lg font-bold text-white">Transfer Funds (Local & International)</h2>
+                    ${
+                      ui.transferFeedback
+                        ? `<div class="p-3 rounded-xl text-xs bg-slate-950 border border-amber-400/40 text-amber-200">${escapeHtml(ui.transferFeedback)}</div>`
+                        : ""
+                    }
+                    ${
+                      ui.transferStep === "FORM"
+                        ? `
+                          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                              <label class="block text-xs text-slate-400 mb-1">Transfer Scope</label>
+                              <select onchange="window.__isbankApp.setField('transferType', this.value)" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white">
+                                <option value="LOCAL" ${ui.transferType === "LOCAL" ? "selected" : ""}>Local Transfer</option>
+                                <option value="INTERNATIONAL" ${ui.transferType === "INTERNATIONAL" ? "selected" : ""}>International SWIFT Transfer</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label class="block text-xs text-slate-400 mb-1">Amount (USD)</label>
+                              <input type="number" step="0.01" min="0.01" value="${escapeHtml(ui.transferAmount)}" oninput="window.__isbankApp.setField('transferAmount', this.value)" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                            </div>
+                            <div>
+                              <label class="block text-xs text-slate-400 mb-1">Recipient Full Name</label>
+                              <input type="text" value="${escapeHtml(ui.transferRecipientName)}" oninput="window.__isbankApp.setField('transferRecipientName', this.value)" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                            </div>
+                            <div>
+                              <label class="block text-xs text-slate-400 mb-1">Recipient Account / IBAN</label>
+                              <input type="text" value="${escapeHtml(ui.transferRecipientAccount)}" oninput="window.__isbankApp.setField('transferRecipientAccount', this.value)" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                            </div>
+                            <div>
+                              <label class="block text-xs text-slate-400 mb-1">Bank Name / SWIFT Code</label>
+                              <input type="text" value="${escapeHtml(ui.transferBankOrSwift)}" oninput="window.__isbankApp.setField('transferBankOrSwift', this.value)" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                            </div>
+                            <div>
+                              <label class="block text-xs text-slate-400 mb-1">Transaction Description / Narration</label>
+                              <input type="text" value="${escapeHtml(ui.transferNarration)}" oninput="window.__isbankApp.setField('transferNarration', this.value)" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                            </div>
+                          </div>
+                          <button onclick="window.__isbankApp.initiateTransfer()" class="px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold hover:bg-amber-300">
+                            Continue Transfer
+                          </button>
+                        `
+                        : `
+                          <div class="space-y-4">
+                            <div class="text-xs text-amber-300 font-semibold">
+                              Transfer Clearance Security Codes Required (Enter Stage 1 through Stage 4 in sequence)
+                            </div>
+                            ${user.clearance.stages.map(function (st, idx) {
+                              return `
+                                <div>
+                                  <label class="block text-xs text-slate-300 mb-1">Stage ${idx + 1}: ${escapeHtml(st.label)}</label>
+                                  <input
+                                    type="text"
+                                    inputmode="numeric"
+                                    maxlength="8"
+                                    value="${escapeHtml(ui.clearanceInputs[idx] || "")}"
+                                    oninput="window.__isbankApp.setClearanceDigit(${idx}, this.value)"
+                                    placeholder="Enter digits for Stage ${idx + 1}"
+                                    class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm font-mono text-white"
+                                  />
+                                </div>
+                              `;
+                            }).join("")}
+                            <div class="flex gap-2">
+                              <button onclick="window.__isbankApp.confirmTransferWithClearance()" class="px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold hover:bg-amber-300">
+                                Verify & Complete Transfer
+                              </button>
+                              <button onclick="window.__isbankApp.cancelClearanceStep()" class="px-4 py-2.5 rounded-xl bg-white/10 text-white text-xs font-semibold">
+                                Back
+                              </button>
+                            </div>
+                          </div>
+                        `
+                    }
+                  </div>
+                `
+                : ""
+            }
+
+            ${
+              ui.dashTab === "wallet"
+                ? `
+                  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="glass-panel rounded-2xl p-5 space-y-3">
+                      <h2 class="text-base font-bold text-white">Add Money & Withdraw Funds</h2>
+                      ${
+                        ui.walletFeedback
+                          ? `<div class="p-3 rounded-xl text-xs bg-slate-950 border border-emerald-400/40 text-emerald-200">${escapeHtml(ui.walletFeedback)}</div>`
+                          : ""
+                      }
+                      <label class="block text-xs text-slate-400">Amount (USD)</label>
+                      <input type="number" step="0.01" min="1" value="${escapeHtml(ui.walletAmount)}" oninput="window.__isbankApp.setField('walletAmount', this.value)" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                      <label class="block text-xs text-slate-400">Narration / Description</label>
+                      <input type="text" value="${escapeHtml(ui.walletNarration)}" oninput="window.__isbankApp.setField('walletNarration', this.value)" placeholder="Deposit or withdrawal note" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                      <label class="block text-xs text-slate-400">Withdrawal Destination</label>
+                      <select onchange="window.__isbankApp.setField('walletWithdrawTarget', this.value)" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white">
+                        <option value="CRYPTO_BTC" ${ui.walletWithdrawTarget === "CRYPTO_BTC" ? "selected" : ""}>Withdraw to Crypto (BTC)</option>
+                        <option value="CRYPTO_USDT" ${ui.walletWithdrawTarget === "CRYPTO_USDT" ? "selected" : ""}>Withdraw to Crypto (USDT)</option>
+                        <option value="EXTERNAL_BANK" ${ui.walletWithdrawTarget === "EXTERNAL_BANK" ? "selected" : ""}>Withdraw to Specific External Account</option>
+                      </select>
+                      <input type="text" value="${escapeHtml(ui.walletWithdrawAddress)}" oninput="window.__isbankApp.setField('walletWithdrawAddress', this.value)" placeholder="Crypto wallet address or external account number" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                      <div class="flex flex-wrap gap-2 pt-1">
+                        <button onclick="window.__isbankApp.addMoneyToAccount()" class="px-4 py-2 rounded-xl bg-emerald-400 text-slate-950 text-xs font-bold hover:bg-emerald-300">Add Money</button>
+                        <button onclick="window.__isbankApp.withdrawFromAccount()" class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold hover:bg-amber-300">Withdraw</button>
+                      </div>
+                    </div>
+
+                    <div class="glass-panel rounded-2xl p-5 space-y-3">
+                      <h2 class="text-base font-bold text-white">Crypto Swap / Trade / Invest (USD ↔ Crypto)</h2>
+                      <div class="grid grid-cols-2 gap-3">
+                        <div>
+                          <label class="block text-xs text-slate-400 mb-1">From</label>
+                          <select onchange="window.__isbankApp.setSwapField('swapFrom', this.value)" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white">
+                            <option value="USD" ${ui.swapFrom === "USD" ? "selected" : ""}>USD Balance</option>
+                            ${CRYPTO_RATES.map(function (c) {
+                              return `<option value="${c.symbol}" ${ui.swapFrom === c.symbol ? "selected" : ""}>${c.symbol}</option>`;
+                            }).join("")}
+                          </select>
+                        </div>
+                        <div>
+                          <label class="block text-xs text-slate-400 mb-1">To</label>
+                          <select onchange="window.__isbankApp.setSwapField('swapTo', this.value)" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white">
+                            <option value="USD" ${ui.swapTo === "USD" ? "selected" : ""}>USD Balance</option>
+                            ${CRYPTO_RATES.map(function (c) {
+                              return `<option value="${c.symbol}" ${ui.swapTo === c.symbol ? "selected" : ""}>${c.symbol}</option>`;
+                            }).join("")}
+                          </select>
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-xs text-slate-400 mb-1">Trade Amount</label>
+                        <input type="number" step="any" min="0.0001" value="${escapeHtml(ui.swapAmount)}" oninput="window.__isbankApp.setSwapField('swapAmount', this.value)" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                      </div>
+                      <button onclick="window.__isbankApp.executeDashboardCryptoSwap()" class="px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold hover:bg-amber-300">
+                        Execute Swap / Trade
+                      </button>
+                    </div>
+                  </div>
+                `
+                : ""
+            }
+
+            ${
+              ui.dashTab === "cards"
+                ? `
+                  <div class="glass-panel rounded-2xl p-5 space-y-4">
+                    <h2 class="text-base font-bold text-white">Order 3D Card & Track Requests</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <select onchange="window.__isbankApp.setField('orderCardId', this.value)" class="rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white">
+                        ${CARD_CATALOG.map(function (c) {
+                          return `<option value="${c.id}" ${ui.orderCardId === c.id ? "selected" : ""}>${escapeHtml(c.name)} (${escapeHtml(c.limitText)})</option>`;
+                        }).join("")}
+                      </select>
+                      <input type="password" maxlength="6" value="${escapeHtml(ui.orderCardPin)}" oninput="window.__isbankApp.setField('orderCardPin', this.value)" placeholder="Set 4-6 digit Card PIN" class="rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                      <button onclick="window.__isbankApp.submitCardOrder()" class="rounded-xl bg-amber-400 text-slate-950 text-xs font-bold px-4 py-2 hover:bg-amber-300">Submit Card Order</button>
+                    </div>
+                    <div class="space-y-2 pt-2">
+                      ${
+                        userCards.length === 0
+                          ? `<p class="text-xs text-slate-400">No card orders placed yet.</p>`
+                          : userCards.map(function (c) {
+                              return `<div class="p-3 rounded-xl bg-slate-950/80 border border-white/10 flex items-center justify-between text-xs">
+                                <span class="font-bold text-white">${escapeHtml(c.cardName)}</span>
+                                <span class="px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 font-semibold">${escapeHtml(c.status)}</span>
+                              </div>`;
+                            }).join("")
+                      }
+                    </div>
+                  </div>
+                `
+                : ""
+            }
+
+            ${
+              ui.dashTab === "loans"
+                ? `
+                  <div class="glass-panel rounded-2xl p-5 space-y-4">
+                    <h2 class="text-base font-bold text-white">Apply for a Loan Facility</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                      <select onchange="window.__isbankApp.setField('loanAppId', this.value)" class="rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white">
+                        ${LOAN_CATALOG.map(function (l) {
+                          return `<option value="${l.id}" ${ui.loanAppId === l.id ? "selected" : ""}>${escapeHtml(l.name)} (${l.apr}% APR)</option>`;
+                        }).join("")}
+                      </select>
+                      <input type="number" value="${escapeHtml(ui.loanAppAmount)}" oninput="window.__isbankApp.setField('loanAppAmount', this.value)" placeholder="Amount USD" class="rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                      <input type="number" value="${escapeHtml(ui.loanAppMonths)}" oninput="window.__isbankApp.setField('loanAppMonths', this.value)" placeholder="Months" class="rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                      <input type="text" value="${escapeHtml(ui.loanAppPurpose)}" oninput="window.__isbankApp.setField('loanAppPurpose', this.value)" placeholder="Purpose / Narration" class="rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                    </div>
+                    <button onclick="window.__isbankApp.submitLoanApplication()" class="px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold hover:bg-amber-300">Submit Loan Application</button>
+                    <div class="space-y-2 pt-2">
+                      ${
+                        userLoans.length === 0
+                          ? `<p class="text-xs text-slate-400">No loan applications submitted yet.</p>`
+                          : userLoans.map(function (l) {
+                              return `<div class="p-3 rounded-xl bg-slate-950/80 border border-white/10 flex items-center justify-between text-xs">
+                                <span class="font-bold text-white">${escapeHtml(l.loanName)} — ${escapeHtml(Engine.formatMoney(l.amount, "USD"))}</span>
+                                <span class="px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 font-semibold">${escapeHtml(l.status)}</span>
+                              </div>`;
+                            }).join("")
+                      }
+                    </div>
+                  </div>
+                `
+                : ""
+            }
+
+            ${
+              ui.dashTab === "savings"
+                ? `
+                  <div class="glass-panel rounded-2xl p-5 space-y-4">
+                    <h2 class="text-base font-bold text-white">Savings Plans by Interest Rate (APY)</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <select onchange="window.__isbankApp.setField('savingsPlanId', this.value)" class="rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white">
+                        ${SAVINGS_PLANS.map(function (s) {
+                          return `<option value="${s.id}" ${ui.savingsPlanId === s.id ? "selected" : ""}>${escapeHtml(s.name)} (${s.apy}% APY)</option>`;
+                        }).join("")}
+                      </select>
+                      <input type="number" min="1" value="${escapeHtml(ui.savingsAmount)}" oninput="window.__isbankApp.setField('savingsAmount', this.value)" placeholder="Deposit Amount USD" class="rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                      <button onclick="window.__isbankApp.fundSavingsVault()" class="rounded-xl bg-amber-400 text-slate-950 text-xs font-bold px-4 py-2 hover:bg-amber-300">Fund Savings Plan</button>
+                    </div>
+                    <div class="space-y-2">
+                      ${
+                        user.savings.length === 0
+                          ? `<p class="text-xs text-slate-400">No active savings vaults yet.</p>`
+                          : user.savings.map(function (sv) {
+                              return `<div class="p-3 rounded-xl bg-slate-950/80 border border-white/10 flex items-center justify-between text-xs">
+                                <span class="font-bold text-white">${escapeHtml(sv.planName)} (${escapeHtml(sv.apy)}% APY)</span>
+                                <span class="text-emerald-300 font-bold">${escapeHtml(Engine.formatMoney(sv.principal, "USD"))}</span>
+                              </div>`;
+                            }).join("")
+                      }
+                    </div>
+                  </div>
+                `
+                : ""
+            }
+
+            ${
+              ui.dashTab === "bills"
+                ? `
+                  <div class="glass-panel rounded-2xl p-5 max-w-xl space-y-3">
+                    <h2 class="text-base font-bold text-white">Electricity & TV Cable Bill Payment</h2>
+                    <select onchange="window.__isbankApp.setField('billCategory', this.value)" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white">
+                      <option value="ELECTRICITY" ${ui.billCategory === "ELECTRICITY" ? "selected" : ""}>Electricity Utility</option>
+                      <option value="TV_CABLE" ${ui.billCategory === "TV_CABLE" ? "selected" : ""}>TV Cable Subscription</option>
+                    </select>
+                    <input type="text" value="${escapeHtml(ui.billProvider)}" oninput="window.__isbankApp.setField('billProvider', this.value)" placeholder="Utility / Cable Provider" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                    <input type="text" value="${escapeHtml(ui.billMeterOrAccount)}" oninput="window.__isbankApp.setField('billMeterOrAccount', this.value)" placeholder="Meter No. or Subscriber ID" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                    <input type="number" step="0.01" min="0.01" value="${escapeHtml(ui.billAmount)}" oninput="window.__isbankApp.setField('billAmount', this.value)" placeholder="Amount USD" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                    <input type="text" value="${escapeHtml(ui.billNarration)}" oninput="window.__isbankApp.setField('billNarration', this.value)" placeholder="Transaction Description / Narration" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                    <button onclick="window.__isbankApp.payUtilityBill()" class="px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold hover:bg-amber-300">Pay Bill Now</button>
+                  </div>
+                `
+                : ""
+            }
+
+            ${
+              ui.dashTab === "history"
+                ? `
+                  <div class="glass-panel rounded-2xl p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                      <h2 class="text-base font-bold text-white">Full Transaction History, Customized Receipts & Statements</h2>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <input type="date" value="${escapeHtml(ui.statementFrom)}" onchange="window.__isbankApp.setField('statementFrom', this.value)" class="rounded-lg bg-slate-950 border border-white/15 px-2.5 py-1.5 text-xs text-white" />
+                        <input type="date" value="${escapeHtml(ui.statementTo)}" onchange="window.__isbankApp.setField('statementTo', this.value)" class="rounded-lg bg-slate-950 border border-white/15 px-2.5 py-1.5 text-xs text-white" />
+                        <button onclick="window.__isbankApp.downloadAccountStatementPDF()" class="px-3.5 py-1.5 rounded-lg bg-amber-400 text-slate-950 text-xs font-bold hover:bg-amber-300">
+                          Download Statement PDF
+                        </button>
+                        ${
+                          ui.selectedTxIds.length > 0
+                            ? `<button onclick="window.__isbankApp.deleteSelectedHistory()" class="px-3.5 py-1.5 rounded-lg bg-rose-500/20 text-rose-200 border border-rose-400/30 text-xs font-bold">Delete Selected (${ui.selectedTxIds.length})</button>`
+                            : ""
+                        }
+                      </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                      <table class="w-full text-left text-xs">
+                        <thead>
+                          <tr class="border-b border-white/10 text-slate-400">
+                            <th class="py-2 pr-2"><input type="checkbox" onclick="window.__isbankApp.toggleSelectAllTx(this.checked)" /></th>
+                            <th class="py-2 px-2">Date & Time</th>
+                            <th class="py-2 px-2">Type</th>
+                            <th class="py-2 px-2">Description / Narration</th>
+                            <th class="py-2 px-2">Amount</th>
+                            <th class="py-2 pl-2 text-right">Receipt</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          ${
+                            filteredHistory.length === 0
+                              ? `<tr><td colspan="6" class="py-4 text-center text-slate-400">No transactions match the selected filter.</td></tr>`
+                              : filteredHistory.map(function (tx) {
+                                  const checked = ui.selectedTxIds.indexOf(tx.id) !== -1;
+                                  const pos = Number(tx.amount) >= 0;
+                                  return `
+                                    <tr class="border-b border-white/5 hover:bg-white/5">
+                                      <td class="py-2.5 pr-2"><input type="checkbox" ${checked ? "checked" : ""} onchange="window.__isbankApp.toggleSelectTx('${escapeHtml(tx.id)}')" /></td>
+                                      <td class="py-2.5 px-2 font-mono text-slate-300 whitespace-nowrap">${escapeHtml(tx.date)}</td>
+                                      <td class="py-2.5 px-2 font-semibold text-amber-300 whitespace-nowrap">${escapeHtml(tx.type)}</td>
+                                      <td class="py-2.5 px-2 text-white">${escapeHtml(tx.description)}</td>
+                                      <td class="py-2.5 px-2 font-bold whitespace-nowrap ${pos ? "text-emerald-400" : "text-rose-400"}">
+                                        ${pos ? "+" : ""}${escapeHtml(Engine.formatMoney(tx.amount, tx.currency || "USD"))}
+                                      </td>
+                                      <td class="py-2.5 pl-2 text-right whitespace-nowrap space-x-1">
+                                        <button onclick="window.__isbankApp.openReceiptModal('${escapeHtml(tx.id)}')" class="px-2.5 py-1 rounded bg-white/10 text-white hover:bg-white/20">View</button>
+                                        <button onclick="window.__isbankApp.downloadSingleTxPDF('${escapeHtml(tx.id)}')" class="px-2.5 py-1 rounded bg-amber-400/20 text-amber-200 border border-amber-400/30 hover:bg-amber-400/30">PDF</button>
+                                      </td>
+                                    </tr>
+                                  `;
+                                }).join("")
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                `
+                : ""
+            }
+
+            ${
+              ui.dashTab === "settings"
+                ? `
+                  <div class="glass-panel rounded-2xl p-5 max-w-xl space-y-4">
+                    <h2 class="text-base font-bold text-white">Profile Picture & Account Settings</h2>
+                    <div>
+                      <label class="block text-xs text-slate-400 mb-1">Upload Profile Picture</label>
+                      <input type="file" accept="image/*" onchange="window.__isbankApp.handleAvatarUpload(event)" class="text-xs text-slate-300" />
+                    </div>
+                    <div class="text-xs text-slate-300 space-y-1 pt-2 border-t border-white/10">
+                      <div>Email: <span class="text-white font-semibold">${escapeHtml(user.email)}</span></div>
+                      <div>Country / City: <span class="text-white font-semibold">${escapeHtml(user.city || "")}, ${escapeHtml(user.country || "")}</span></div>
+                      <div>Phone: <span class="text-white font-semibold">${escapeHtml(user.phone || "")}</span></div>
+                    </div>
+                  </div>
+                `
+                : ""
+            }
+          </section>
+        `;
+      }
+
+      function renderAdminPortal() {
+        if (!adminLoggedIn) {
+          return `
+            <section class="max-w-md mx-auto px-4 py-16">
+              <div class="glass-panel rounded-2xl p-6 space-y-4">
+                <div class="text-xs uppercase tracking-widest text-amber-300 font-bold">Standalone Control Panel</div>
+                <h1 class="text-2xl font-bold text-white">Isbank Global Admin Sign In</h1>
+                ${
+                  ui.adminError
+                    ? `<div class="p-3 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-200 text-xs">${escapeHtml(ui.adminError)}</div>`
+                    : ""
+                }
+                <form onsubmit="window.__isbankApp.submitAdminLogin(event)" class="space-y-3">
+                  <div>
+                    <label class="block text-xs text-slate-400 mb-1">Admin Username</label>
+                    <input id="adm-user" type="text" required class="w-full rounded-xl bg-slate-950 border border-white/15 px-3.5 py-2.5 text-sm text-white" />
+                  </div>
+                  <div>
+                    <label class="block text-xs text-slate-400 mb-1">Admin Password</label>
+                    <input id="adm-pass" type="password" required class="w-full rounded-xl bg-slate-950 border border-white/15 px-3.5 py-2.5 text-sm text-white" />
+                  </div>
+                  <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 text-sm font-bold hover:bg-amber-300">
+                    Access Admin Panel
+                  </button>
+                </form>
+              </div>
+            </section>
+          `;
+        }
+
+        const selectedUser =
+          appState.users.find(function (u) { return u.id === ui.selectedAdminUserId; }) ||
+          appState.users[0] ||
+          null;
+
+        if (selectedUser && !selectedUser.clearance) {
+          selectedUser.clearance = defaultClearanceConfig();
+        }
+        if (selectedUser && !ui.clearanceDraft) {
+          ui.clearanceDraft = {
+            enabled: Boolean(selectedUser.clearance.enabled),
+            stages: Engine.normalizeClearanceStages(selectedUser.clearance.stages)
+          };
+        }
+
+        const activeLedgerUser =
+          appState.users.find(function (u) { return u.id === (ui.ledgerUserId || (selectedUser && selectedUser.id)); }) ||
+          selectedUser;
+
+        const adminTabs = [
+          { id: "users", label: `Users & KYC (${appState.users.length})` },
+          { id: "clearance", label: "4-Stage Clearance Codes" },
+          { id: "ledger", label: "Credit / Debit Ledger" },
+          { id: "approvals", label: `Cards & Loans (${appState.cards.length + appState.loans.length})` },
+          { id: "emails", label: `Email Outbox (${appState.outboxEmails.length})` },
+          { id: "security", label: "Admin Password & Cloud" }
+        ];
+
+        return `
+          <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 class="text-2xl font-bold text-white">Isbank Global Administrative Console</h1>
+                <p class="text-xs text-slate-400">Path: /admin/ • Full account lifecycle, clearance controls, custom-dated entries, and approvals.</p>
+              </div>
+              ${
+                ui.adminFeedback
+                  ? `<div class="px-4 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-xs font-semibold">${escapeHtml(ui.adminFeedback)}</div>`
+                  : ""
+              }
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              ${adminTabs.map(function (tab) {
+                const active = ui.adminTab === tab.id;
+                return `<button onclick="window.__isbankApp.setAdminTab('${tab.id}')" class="px-3.5 py-2 rounded-xl text-xs font-semibold ${
+                  active ? "bg-amber-400 text-slate-950 font-bold" : "bg-slate-900 text-slate-300 border border-white/10"
+                }">${escapeHtml(tab.label)}</button>`;
+              }).join("")}
+            </div>
+
+            ${
+              ui.adminTab === "users"
+                ? `
+                  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-5 glass-panel rounded-2xl p-4 space-y-2.5">
+                      <h2 class="text-sm font-bold text-white">Registered Client Accounts</h2>
+                      ${
+                        appState.users.length === 0
+                          ? `<p class="text-xs text-slate-400 py-4">No client registrations submitted yet.</p>`
+                          : appState.users.map(function (u) {
+                              const isSel = selectedUser && u.id === selectedUser.id;
+                              return `
+                                <div onclick="window.__isbankApp.selectAdminUser('${escapeHtml(u.id)}')" class="cursor-pointer p-3 rounded-xl border ${
+                                  isSel ? "bg-amber-400/10 border-amber-400" : "bg-slate-950/75 border-white/10 hover:border-white/20"
+                                }">
+                                  <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-bold text-white">${escapeHtml(u.fullName)}</span>
+                                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-amber-300 uppercase">${escapeHtml(u.status)}</span>
+                                  </div>
+                                  <div class="text-[11px] text-slate-400 mt-1">${escapeHtml(u.email)} • Acct: ${escapeHtml(u.accountNumber)}</div>
+                                </div>
+                              `;
+                            }).join("")
+                      }
+                    </div>
+
+                    <div class="lg:col-span-7 glass-panel rounded-2xl p-5 space-y-4">
+                      ${
+                        !selectedUser
+                          ? `<p class="text-xs text-slate-400">Select a user from the list to inspect profile, ID upload, transactions, and account actions.</p>`
+                          : `
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                              <div>
+                                <h3 class="text-lg font-bold text-white">${escapeHtml(selectedUser.fullName)}</h3>
+                                <div class="text-xs text-slate-400">12-Digit Account: <span class="text-amber-300 font-mono">${escapeHtml(selectedUser.accountNumber)}</span> • Balance: ${escapeHtml(Engine.formatMoney(selectedUser.balanceUsd, "USD"))}</div>
+                              </div>
+                              <div class="flex flex-wrap gap-1.5">
+                                <button onclick="window.__isbankApp.adminUserAction('${escapeHtml(selectedUser.id)}', 'APPROVED')" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-bold">Approve</button>
+                                <button onclick="window.__isbankApp.adminUserAction('${escapeHtml(selectedUser.id)}', 'REJECTED')" class="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-400/30 text-xs font-semibold">Reject</button>
+                                <button onclick="window.__isbankApp.adminUserAction('${escapeHtml(selectedUser.id)}', 'SUSPENDED')" class="px-3 py-1.5 rounded-lg bg-orange-500/20 text-orange-200 border border-orange-400/30 text-xs font-semibold">Suspend</button>
+                                <button onclick="window.__isbankApp.adminUserAction('${escapeHtml(selectedUser.id)}', 'DELETED')" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold">Delete</button>
+                              </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300">
+                              <div>Nationality: <span class="text-white">${escapeHtml(selectedUser.nationality || "-")}</span></div>
+                              <div>Country / State / City: <span class="text-white">${escapeHtml(selectedUser.country || "")} / ${escapeHtml(selectedUser.state || "")} / ${escapeHtml(selectedUser.city || "")}</span></div>
+                              <div>House Address: <span class="text-white">${escapeHtml(selectedUser.houseAddress || "-")}</span></div>
+                              <div>Phone / Age / Occupation: <span class="text-white">${escapeHtml(selectedUser.phone || "")} • ${escapeHtml(selectedUser.age || "")} • ${escapeHtml(selectedUser.occupation || "")}</span></div>
+                              <div>Account Type: <span class="text-white">${escapeHtml(selectedUser.accountType || "-")}</span></div>
+                              <div>Valid ID File: <span class="text-amber-300">${escapeHtml(selectedUser.idDocumentName || "Uploaded")}</span></div>
+                            </div>
+
+                            <div class="pt-2">
+                              <div class="text-xs font-bold text-white mb-2">User Transactions & Statement Preview (${(selectedUser.transactions || []).length})</div>
+                              <div class="max-h-48 overflow-y-auto space-y-1.5">
+                                ${
+                                  !(selectedUser.transactions && selectedUser.transactions.length)
+                                    ? `<p class="text-xs text-slate-400">No transactions yet.</p>`
+                                    : selectedUser.transactions.map(function (tx) {
+                                        return `<div class="p-2.5 rounded-lg bg-slate-950 border border-white/10 flex items-center justify-between text-xs">
+                                          <span>${escapeHtml(tx.date)} • ${escapeHtml(tx.type)} • ${escapeHtml(tx.description)}</span>
+                                          <span class="font-bold text-amber-300">${escapeHtml(Engine.formatMoney(tx.amount, tx.currency || "USD"))}</span>
+                                        </div>`;
+                                      }).join("")
+                                }
+                              </div>
+                            </div>
+                          `
+                      }
+                    </div>
+                  </div>
+                `
+                : ""
+            }
+
+            ${
+              ui.adminTab === "clearance"
+                ? `
+                  <div class="glass-panel rounded-2xl p-5 max-w-3xl space-y-4">
+                    <h2 class="text-base font-bold text-white">4-Stage Transfer Clearance Security Codes (8 Fields + Optional Toggle)</h2>
+                    ${
+                      !selectedUser
+                        ? `<p class="text-xs text-slate-400">Create or select a user account first.</p>`
+                        : `
+                          <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div class="text-xs text-slate-300">Target User: <span class="font-bold text-white">${escapeHtml(selectedUser.fullName)} (${escapeHtml(selectedUser.accountNumber)})</span></div>
+                            <label class="inline-flex items-center gap-2 text-xs font-semibold text-amber-300 cursor-pointer">
+                              <input type="checkbox" ${ui.clearanceDraft && ui.clearanceDraft.enabled ? "checked" : ""} onchange="window.__isbankApp.toggleClearanceEnabled(this.checked)" />
+                              Require 4-Stage Clearance Codes on Transfer (ON / OFF)
+                            </label>
+                          </div>
+
+                          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            ${(ui.clearanceDraft ? ui.clearanceDraft.stages : defaultClearanceConfig().stages).map(function (st, idx) {
+                              return `
+                                <div class="p-3.5 rounded-xl bg-slate-950/85 border border-white/10 space-y-2">
+                                  <div class="text-xs font-bold text-amber-300">Section ${idx + 1}</div>
+                                  <div>
+                                    <label class="block text-[11px] text-slate-400 mb-1">Desired Write-Up / Label</label>
+                                    <input type="text" value="${escapeHtml(st.label)}" oninput="window.__isbankApp.updateClearanceDraft(${idx}, 'label', this.value)" class="w-full rounded-lg bg-slate-900 border border-white/15 px-3 py-1.5 text-xs text-white" />
+                                  </div>
+                                  <div>
+                                    <label class="block text-[11px] text-slate-400 mb-1">Assigned Number Code (Digits)</label>
+                                    <input type="text" inputmode="numeric" maxlength="8" value="${escapeHtml(st.code)}" oninput="window.__isbankApp.updateClearanceDraft(${idx}, 'code', this.value)" class="w-full rounded-lg bg-slate-900 border border-white/15 px-3 py-1.5 text-xs font-mono text-white" />
+                                  </div>
+                                </div>
+                              `;
+                            }).join("")}
+                          </div>
+
+                          <button onclick="window.__isbankApp.saveClearanceConfig()" class="px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold hover:bg-amber-300">
+                            Save Clearance Configuration
+                          </button>
+                        `
+                    }
+                  </div>
+                `
+                : ""
+            }
+
+            ${
+              ui.adminTab === "ledger"
+                ? `
+                  <div class="glass-panel rounded-2xl p-5 max-w-2xl space-y-3">
+                    <h2 class="text-base font-bold text-white">Credit / Debit User Account with Custom Date & Time</h2>
+                    ${
+                      appState.users.length === 0
+                        ? `<p class="text-xs text-slate-400">No users available yet.</p>`
+                        : `
+                          <select onchange="window.__isbankApp.setField('ledgerUserId', this.value)" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white">
+                            ${appState.users.map(function (u) {
+                              return `<option value="${escapeHtml(u.id)}" ${activeLedgerUser && u.id === activeLedgerUser.id ? "selected" : ""}>${escapeHtml(u.fullName)} (${escapeHtml(u.accountNumber)}) — Bal: ${escapeHtml(Engine.formatMoney(u.balanceUsd, "USD"))}</option>`;
+                            }).join("")}
+                          </select>
+                          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <select onchange="window.__isbankApp.setField('ledgerDirection', this.value)" class="rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white">
+                              <option value="CREDIT" ${ui.ledgerDirection === "CREDIT" ? "selected" : ""}>Credit (+ Add Funds)</option>
+                              <option value="DEBIT" ${ui.ledgerDirection === "DEBIT" ? "selected" : ""}>Debit (- Deduct Funds)</option>
+                            </select>
+                            <input type="number" step="0.01" min="0.01" value="${escapeHtml(ui.ledgerAmount)}" oninput="window.__isbankApp.setField('ledgerAmount', this.value)" placeholder="Amount USD" class="rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                          </div>
+                          <div>
+                            <label class="block text-xs text-slate-400 mb-1">Custom Date & Time</label>
+                            <input type="datetime-local" value="${escapeHtml(ui.ledgerDateTime)}" oninput="window.__isbankApp.setField('ledgerDateTime', this.value)" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                          </div>
+                          <div>
+                            <label class="block text-xs text-slate-400 mb-1">Transaction Description / Narration</label>
+                            <input type="text" value="${escapeHtml(ui.ledgerNarration)}" oninput="window.__isbankApp.setField('ledgerNarration', this.value)" placeholder="Description shown in user history" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                          </div>
+                          <button onclick="window.__isbankApp.postAdminLedgerEntry()" class="px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold hover:bg-amber-300">
+                            Post Ledger Entry to User History
+                          </button>
+                        `
+                    }
+                  </div>
+                `
+                : ""
+            }
+
+            ${
+              ui.adminTab === "approvals"
+                ? `
+                  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="glass-panel rounded-2xl p-5 space-y-3">
+                      <h2 class="text-base font-bold text-white">Card Orders Queue</h2>
+                      ${
+                        appState.cards.length === 0
+                          ? `<p class="text-xs text-slate-400">No card orders yet.</p>`
+                          : appState.cards.map(function (c) {
+                              return `<div class="p-3 rounded-xl bg-slate-950 border border-white/10 flex items-center justify-between gap-2 text-xs">
+                                <div>
+                                  <div class="font-bold text-white">${escapeHtml(c.userName)} • ${escapeHtml(c.cardName)}</div>
+                                  <div class="text-slate-400">Status: ${escapeHtml(c.status)}</div>
+                                </div>
+                                <div class="flex gap-1.5">
+                                  <button onclick="window.__isbankApp.decideCardOrder('${escapeHtml(c.id)}', 'APPROVED')" class="px-2.5 py-1 rounded bg-emerald-500 text-slate-950 font-bold">Approve</button>
+                                  <button onclick="window.__isbankApp.decideCardOrder('${escapeHtml(c.id)}', 'DECLINED')" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-200 border border-rose-400/30 font-semibold">Decline</button>
+                                </div>
+                              </div>`;
+                            }).join("")
+                      }
+                    </div>
+
+                    <div class="glass-panel rounded-2xl p-5 space-y-3">
+                      <h2 class="text-base font-bold text-white">Loan Applications Queue</h2>
+                      ${
+                        appState.loans.length === 0
+                          ? `<p class="text-xs text-slate-400">No loan applications yet.</p>`
+                          : appState.loans.map(function (l) {
+                              return `<div class="p-3 rounded-xl bg-slate-950 border border-white/10 flex items-center justify-between gap-2 text-xs">
+                                <div>
+                                  <div class="font-bold text-white">${escapeHtml(l.userName)} • ${escapeHtml(l.loanName)} (${escapeHtml(Engine.formatMoney(l.amount, "USD"))})</div>
+                                  <div class="text-slate-400">${escapeHtml(l.months)} mos • Status: ${escapeHtml(l.status)}</div>
+                                </div>
+                                <div class="flex gap-1.5">
+                                  <button onclick="window.__isbankApp.decideLoanApp('${escapeHtml(l.id)}', 'APPROVED')" class="px-2.5 py-1 rounded bg-emerald-500 text-slate-950 font-bold">Approve</button>
+                                  <button onclick="window.__isbankApp.decideLoanApp('${escapeHtml(l.id)}', 'DECLINED')" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-200 border border-rose-400/30 font-semibold">Decline</button>
+                                </div>
+                              </div>`;
+                            }).join("")
+                      }
+                    </div>
+                  </div>
+                `
+                : ""
+            }
+
+            ${
+              ui.adminTab === "emails"
+                ? `
+                  <div class="glass-panel rounded-2xl p-5 space-y-3">
+                    <h2 class="text-base font-bold text-white">Automated Account Action Email Outbox</h2>
+                    ${
+                      appState.outboxEmails.length === 0
+                        ? `<p class="text-xs text-slate-400">No automated emails generated yet.</p>`
+                        : appState.outboxEmails.map(function (em) {
+                            return `<div class="p-3.5 rounded-xl bg-slate-950 border border-white/10 text-xs space-y-1">
+                              <div class="flex justify-between gap-2">
+                                <span class="font-bold text-amber-300">To: ${escapeHtml(em.to)} — ${escapeHtml(em.subject)}</span>
+                                <span class="text-slate-400 font-mono">${escapeHtml(em.sentAt)}</span>
+                              </div>
+                              <p class="text-slate-300 whitespace-pre-wrap">${escapeHtml(em.body)}</p>
+                            </div>`;
+                          }).join("")
+                    }
+                  </div>
+                `
+                : ""
+            }
+
+            ${
+              ui.adminTab === "security"
+                ? `
+                  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="glass-panel rounded-2xl p-5 space-y-3">
+                      <h2 class="text-base font-bold text-white">Change Admin Password</h2>
+                      <input type="password" value="${escapeHtml(ui.adminNewPassword)}" oninput="window.__isbankApp.setField('adminNewPassword', this.value)" placeholder="New Admin Password" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                      <input type="password" value="${escapeHtml(ui.adminConfirmPassword)}" oninput="window.__isbankApp.setField('adminConfirmPassword', this.value)" placeholder="Confirm New Admin Password" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                      <button onclick="window.__isbankApp.changeAdminPassword()" class="px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold hover:bg-amber-300">
+                        Update Admin Password
+                      </button>
+                    </div>
+
+                    <div class="glass-panel rounded-2xl p-5 space-y-3">
+                      <h2 class="text-base font-bold text-white">Global Cloud Database Sync (Supabase REST)</h2>
+                      <p class="text-xs text-slate-400">Connect a Supabase project URL and publishable/anon key so accounts and approvals sync across devices worldwide.</p>
+                      <input type="text" value="${escapeHtml(ui.cloudUrlInput)}" oninput="window.__isbankApp.setField('cloudUrlInput', this.value)" placeholder="https://your-project.supabase.co" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                      <input type="password" value="${escapeHtml(ui.cloudKeyInput)}" oninput="window.__isbankApp.setField('cloudKeyInput', this.value)" placeholder="Supabase anon / publishable key" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                      <button onclick="window.__isbankApp.saveAndSyncCloud()" class="px-5 py-2.5 rounded-xl bg-emerald-400 text-slate-950 text-xs font-bold hover:bg-emerald-300">
+                        Save & Sync Cloud Now
+                      </button>
+                    </div>
+                  </div>
+                `
+                : ""
+            }
+          </section>
+        `;
+      }
+
+      function renderFooter() {
+        return `
+          <footer class="border-t border-white/10 bg-slate-950/90 mt-14">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-1 md:grid-cols-3 gap-8 text-xs text-slate-400">
+              <div class="space-y-2">
+                <div class="text-white font-bold text-sm">${escapeHtml(BANK.name)}</div>
+                <p>3D Private & Digital Banking across currencies and digital assets.</p>
+              </div>
+              <div class="space-y-1">
+                <div class="text-white font-semibold mb-1">Contact & Support</div>
+                <div>Email: <a href="mailto:${escapeHtml(BANK.email)}" class="text-amber-300 hover:underline">${escapeHtml(BANK.email)}</a></div>
+                <div>Phone: <span class="text-slate-200">${escapeHtml(BANK.phone)}</span></div>
+              </div>
+              <div class="space-y-1">
+                <div class="text-white font-semibold mb-1">Headquarters</div>
+                <div>${escapeHtml(BANK.addressLine1)}</div>
+                <div>${escapeHtml(BANK.addressLine2)}</div>
+                <div>${escapeHtml(BANK.addressLine3)}</div>
+                <div class="font-semibold text-slate-200">${escapeHtml(BANK.country)}</div>
+              </div>
+            </div>
+          </footer>
+        `;
+      }
+
+      function renderModal() {
+        if (!ui.modal) return "";
+
+        if (ui.modal === "signin") {
+          return `
+            <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+              <div class="glass-panel rounded-2xl max-w-md w-full p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                  <h2 class="text-lg font-bold text-white">Client Sign In</h2>
+                  <button onclick="window.__isbankApp.closeModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+                </div>
+                ${ui.authError ? `<div class="p-3 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-200 text-xs">${escapeHtml(ui.authError)}</div>` : ""}
+                ${ui.authNotice ? `<div class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-xs">${escapeHtml(ui.authNotice)}</div>` : ""}
+                <form onsubmit="window.__isbankApp.submitUserSignIn(event)" class="space-y-3">
+                  <div>
+                    <label class="block text-xs text-slate-400 mb-1">Email Address</label>
+                    <input id="login-email" type="email" required class="w-full rounded-xl bg-slate-950 border border-white/15 px-3.5 py-2 text-sm text-white" />
+                  </div>
+                  <div>
+                    <label class="block text-xs text-slate-400 mb-1">Password</label>
+                    <input id="login-password" type="password" required class="w-full rounded-xl bg-slate-950 border border-white/15 px-3.5 py-2 text-sm text-white" />
+                  </div>
+                  <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 text-sm font-bold hover:bg-amber-300">
+                    Sign In
+                  </button>
+                </form>
+                <div class="flex items-center justify-between text-xs pt-1">
+                  <button onclick="window.__isbankApp.openModal('forgot')" class="text-amber-300 hover:underline">Forgot Password?</button>
+                  <button onclick="window.__isbankApp.openModal('signup')" class="text-slate-300 hover:underline">Create Account</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        if (ui.modal === "forgot") {
+          return `
+            <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+              <div class="glass-panel rounded-2xl max-w-md w-full p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                  <h2 class="text-lg font-bold text-white">Reset & Activate New Password</h2>
+                  <button onclick="window.__isbankApp.closeModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+                </div>
+                ${ui.authError ? `<div class="p-3 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-200 text-xs">${escapeHtml(ui.authError)}</div>` : ""}
+                <form onsubmit="window.__isbankApp.submitPasswordReset(event)" class="space-y-3">
+                  <div>
+                    <label class="block text-xs text-slate-400 mb-1">Registered Email</label>
+                    <input id="reset-email" type="email" required class="w-full rounded-xl bg-slate-950 border border-white/15 px-3.5 py-2 text-sm text-white" />
+                  </div>
+                  <div>
+                    <label class="block text-xs text-slate-400 mb-1">New Password</label>
+                    <input id="reset-new-pass" type="password" required minlength="6" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3.5 py-2 text-sm text-white" />
+                  </div>
+                  <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 text-sm font-bold hover:bg-amber-300">
+                    Activate New Password
+                  </button>
+                </form>
+              </div>
+            </div>
+          `;
+        }
+
+        if (ui.modal === "signup") {
+          return `
+            <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+              <div class="glass-panel rounded-2xl max-w-2xl w-full p-6 space-y-4 my-8 max-h-[90vh] overflow-y-auto">
+                <div class="flex items-center justify-between">
+                  <h2 class="text-lg font-bold text-white">Open Isbank Global Account</h2>
+                  <button onclick="window.__isbankApp.closeModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+                </div>
+                ${ui.authError ? `<div class="p-3 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-200 text-xs">${escapeHtml(ui.authError)}</div>` : ""}
+                ${ui.authNotice ? `<div class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-xs">${escapeHtml(ui.authNotice)}</div>` : ""}
+                <form onsubmit="window.__isbankApp.submitRegistration(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <label class="block text-slate-400 mb-1">Full Name</label>
+                    <input id="reg-fullname" type="text" required class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                  </div>
+                  <div>
+                    <label class="block text-slate-400 mb-1">Nationality</label>
+                    <input id="reg-nationality" type="text" required class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                  </div>
+                  <div>
+                    <label class="block text-slate-400 mb-1">Country</label>
+                    <input id="reg-country" type="text" required class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                  </div>
+                  <div>
+                    <label class="block text-slate-400 mb-1">State / Province</label>
+                    <input id="reg-state" type="text" required class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                  </div>
+                  <div>
+                    <label class="block text-slate-400 mb-1">City</label>
+                    <input id="reg-city" type="text" required class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                  </div>
+                  <div>
+                    <label class="block text-slate-400 mb-1">House Address</label>
+                    <input id="reg-address" type="text" required class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                  </div>
+                  <div>
+                    <label class="block text-slate-400 mb-1">Cell / Phone Number</label>
+                    <input id="reg-phone" type="tel" required class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                  </div>
+                  <div>
+                    <label class="block text-slate-400 mb-1">Age</label>
+                    <input id="reg-age" type="number" min="18" max="120" required class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                  </div>
+                  <div>
+                    <label class="block text-slate-400 mb-1">Occupation</label>
+                    <input id="reg-occupation" type="text" required class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                  </div>
+                  <div>
+                    <label class="block text-slate-400 mb-1">Type of Account</label>
+                    <select id="reg-acctype" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white">
+                      <option value="Private Checking">Private Checking</option>
+                      <option value="Global Multi-Currency">Global Multi-Currency</option>
+                      <option value="Corporate & Trade">Corporate & Trade</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-slate-400 mb-1">Desired Email</label>
+                    <input id="reg-email" type="email" required class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                  </div>
+                  <div>
+                    <label class="block text-slate-400 mb-1">Password</label>
+                    <input id="reg-password" type="password" required minlength="6" class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white" />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block text-slate-400 mb-1">Photo or Valid ID Upload</label>
+                    <input id="reg-idfile" type="file" accept="image/*,.pdf" required class="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-xs text-slate-300" />
+                  </div>
+                  <div class="sm:col-span-2 pt-2">
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 text-sm font-bold hover:bg-amber-300">
+                      Submit Application for Admin Approval
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          `;
+        }
+
+        if (ui.modal === "receipt" && ui.selectedReceiptTx) {
+          const tx = ui.selectedReceiptTx;
+          const user = getCurrentUser();
+          return `
+            <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+              <div class="glass-panel rounded-2xl max-w-md w-full p-6 space-y-4">
+                <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                  <div>
+                    <div class="text-xs font-bold text-amber-300 uppercase">${escapeHtml(BANK.name)}</div>
+                    <h2 class="text-base font-bold text-white">Transaction Receipt</h2>
+                  </div>
+                  <button onclick="window.__isbankApp.closeModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+                </div>
+                <div class="space-y-1.5 text-xs">
+                  <div class="flex justify-between"><span class="text-slate-400">Reference:</span><span class="font-mono text-white">${escapeHtml(tx.id)}</span></div>
+                  <div class="flex justify-between"><span class="text-slate-400">Account Holder:</span><span class="text-white">${escapeHtml(user ? user.fullName : "")}</span></div>
+                  <div class="flex justify-between"><span class="text-slate-400">Account No.:</span><span class="font-mono text-amber-300">${escapeHtml(user ? user.accountNumber : "")}</span></div>
+                  <div class="flex justify-between"><span class="text-slate-400">Type:</span><span class="text-white">${escapeHtml(tx.type)}</span></div>
+                  <div class="flex justify-between"><span class="text-slate-400">Amount:</span><span class="font-bold text-emerald-400">${escapeHtml(Engine.formatMoney(tx.amount, tx.currency || "USD"))}</span></div>
+                  <div class="flex justify-between"><span class="text-slate-400">Date & Time:</span><span class="text-white">${escapeHtml(tx.date)}</span></div>
+                  <div class="flex justify-between gap-2"><span class="text-slate-400">Description:</span><span class="text-white text-right">${escapeHtml(tx.description)}</span></div>
+                </div>
+                <div class="flex gap-2 pt-2">
+                  <button onclick="window.__isbankApp.downloadSingleTxPDF('${escapeHtml(tx.id)}')" class="flex-1 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold hover:bg-amber-300">
+                    Download PDF Receipt
+                  </button>
+                  <button onclick="window.__isbankApp.closeModal()" class="px-4 py-2 rounded-xl bg-white/10 text-white text-xs font-semibold">
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        return "";
+      }
+
+      function render() {
+        const root = document.getElementById("app-root");
+        if (!root) return;
+
+        const isAdmin = Engine.isAdminRoute();
+        const user = getCurrentUser();
+        const bodyContent = isAdmin
+          ? renderAdminPortal()
+          : user && user.status === "APPROVED"
+          ? renderDashboard()
+          : renderHomepage();
+
+        root.innerHTML = renderHeader() + bodyContent + renderFooter() + renderModal();
+      }
+
+      window.__isbankApp = {
+        goHome: function (ev) {
+          if (ev) ev.preventDefault();
+          if (Engine.isAdminRoute()) {
+            window.location.hash = "";
+          }
+          ui.mobileMenuOpen = false;
+          render();
+        },
+        toggleMobileMenu: function () {
+          ui.mobileMenuOpen = !ui.mobileMenuOpen;
+          render();
+        },
+        closeMobileMenu: function () {
+          ui.mobileMenuOpen = false;
+          render();
+        },
+        setLanguage: function (code) {
+          appState.language = code || "EN";
+          persistState();
+          render();
+        },
+        openModal: function (name) {
+          ui.modal = name;
+          ui.authError = "";
+          ui.authNotice = "";
+          render();
+        },
+        closeModal: function () {
+          ui.modal = null;
+          ui.authError = "";
+          render();
+        },
+        onCardMouseMove: function (ev, cardKey) {
+          const el = document.getElementById("tilt-shell-" + cardKey);
+          if (!el) return;
+          handleCardMove(cardKey, ev.clientX, ev.clientY, el.getBoundingClientRect());
+        },
+        onCardTouchMove: function (ev, cardKey) {
+          if (!ev.touches || !ev.touches[0]) return;
+          const el = document.getElementById("tilt-shell-" + cardKey);
+          if (!el) return;
+          handleCardMove(cardKey, ev.touches[0].clientX, ev.touches[0].clientY, el.getBoundingClientRect());
+        },
+        onCardMouseLeave: function (cardKey) {
+          resetCardTilt(cardKey);
+        },
+        onCardClick: function (cardKey) {
+          toggleCardFlip(cardKey);
+        },
+        setSwapField: function (field, val) {
+          ui[field] = val;
+          render();
+        },
+        setLoanSim: function (field, val) {
+          ui[field] = Number(val || 0);
+          render();
+        },
+        selectLoanOffer: function (loanId) {
+          ui.selectedLoanId = loanId;
+          const loan = LOAN_CATALOG.find(function (l) { return l.id === loanId; });
+          if (loan) {
+            ui.loanSimAmount = loan.minAmount;
+            ui.loanSimMonths = Math.min(36, loan.maxMonths);
+          }
+          render();
+        },
+        applyForCardFromHome: function (cardId) {
+          ui.orderCardId = cardId;
+          const user = getCurrentUser();
+          if (user && user.status === "APPROVED") {
+            ui.dashTab = "cards";
+            render();
+          } else {
+            ui.modal = "signup";
+            render();
+          }
+        },
+        submitRegistration: function (ev) {
+          ev.preventDefault();
+          const email = String(document.getElementById("reg-email").value || "").trim().toLowerCase();
+          const exists = appState.users.some(function (u) { return String(u.email).toLowerCase() === email; });
+          if (exists) {
+            ui.authError = "An account with this email address is already registered.";
+            render();
+            return;
+          }
+
+          const fileInput = document.getElementById("reg-idfile");
+          const fileName = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0].name : "ID-Document";
+          const newUser = {
+            id: "USR-" + Math.random().toString(36).slice(2, 8).toUpperCase(),
+            accountNumber: Engine.generate12DigitAccountNumber(email + Date.now()),
+            fullName: String(document.getElementById("reg-fullname").value || "").trim(),
+            nationality: String(document.getElementById("reg-nationality").value || "").trim(),
+            country: String(document.getElementById("reg-country").value || "").trim(),
+            state: String(document.getElementById("reg-state").value || "").trim(),
+            city: String(document.getElementById("reg-city").value || "").trim(),
+            houseAddress: String(document.getElementById("reg-address").value || "").trim(),
+            phone: String(document.getElementById("reg-phone").value || "").trim(),
+            age: String(document.getElementById("reg-age").value || "").trim(),
+            occupation: String(document.getElementById("reg-occupation").value || "").trim(),
+            accountType: String(document.getElementById("reg-acctype").value || "Private Checking"),
+            email: email,
+            password: String(document.getElementById("reg-password").value || ""),
+            idDocumentName: fileName,
+            avatarUrl: "",
+            status: "PENDING",
+            balanceUsd: 0,
+            cryptoBalances: { BTC: 0, ETH: 0, SOL: 0, USDT: 0 },
+            clearance: defaultClearanceConfig(),
+            transactions: [],
+            savings: [],
+            createdAt: new Date().toISOString()
+          };
+
+          appState.users.unshift(newUser);
+          if (!ui.selectedAdminUserId) ui.selectedAdminUserId = newUser.id;
+          persistState();
+
+          ui.authError = "";
+          ui.authNotice = "Application submitted! Your account is pending approval from the admin panel. Once approved, an automated email with your account details will be sent before you can sign in.";
+          render();
+        },
+        submitUserSignIn: function (ev) {
+          ev.preventDefault();
+          const email = String(document.getElementById("login-email").value || "").trim().toLowerCase();
+          const pass = String(document.getElementById("login-password").value || "");
+          const user = appState.users.find(function (u) {
+            return String(u.email).toLowerCase() === email && u.password === pass;
+          });
+
+          if (!user) {
+            ui.authError = "Invalid email or password.";
+            render();
+            return;
+          }
+          if (user.status !== "APPROVED") {
+            ui.authError = `Your account status is currently "${user.status}". Login is enabled only after admin approval.`;
+            render();
+            return;
+          }
+
+          currentUserEmail = user.email;
+          Engine.safeSet(STORAGE_KEYS.userSession, user.email);
+          ui.modal = null;
+          ui.authError = "";
+          ui.dashTab = "overview";
+          render();
+        },
+        submitPasswordReset: function (ev) {
+          ev.preventDefault();
+          const email = String(document.getElementById("reset-email").value || "").trim().toLowerCase();
+          const newPass = String(document.getElementById("reset-new-pass").value || "");
+          const user = appState.users.find(function (u) { return String(u.email).toLowerCase() === email; });
+          if (!user) {
+            ui.authError = "No account found for that email address.";
+            render();
+            return;
+          }
+          user.password = newPass;
+          persistState();
+          ui.modal = "signin";
+          ui.authError = "";
+          ui.authNotice = "New password activated. You can now sign in.";
+          render();
+        },
+        logoutUser: function () {
+          currentUserEmail = "";
+          Engine.safeSet(STORAGE_KEYS.userSession, "");
+          render();
+        },
+        setDashTab: function (tabId) {
+          ui.dashTab = tabId;
+          ui.transferFeedback = "";
+          ui.walletFeedback = "";
+          render();
+        },
+        setField: function (field, val) {
+          ui[field] = val;
+          render();
+        },
+        initiateTransfer: function () {
+          const user = getCurrentUser();
+          if (!user) return;
+          const amount = Number(ui.transferAmount || 0);
+          if (!Number.isFinite(amount) || amount <= 0) {
+            ui.transferFeedback = "Enter a valid positive transfer amount.";
+            render();
+            return;
+          }
+          if (Number(user.balanceUsd || 0) < amount) {
+            ui.transferFeedback = "Insufficient main USD balance for this transfer.";
+            render();
+            return;
+          }
+          if (!ui.transferRecipientName.trim() || !ui.transferRecipientAccount.trim()) {
+            ui.transferFeedback = "Recipient name and account/IBAN are required.";
+            render();
+            return;
+          }
+
+          const clearanceCfg = user.clearance || defaultClearanceConfig();
+          if (clearanceCfg.enabled) {
+            ui.clearanceInputs = ["", "", "", ""];
+            ui.transferStep = "CLEARANCE";
+            ui.transferFeedback = "";
+            render();
+            return;
+          }
+
+          this.finalizeTransfer(user, amount);
+        },
+        setClearanceDigit: function (idx, val) {
+          ui.clearanceInputs[idx] = String(val || "").replace(/\D/g, "").slice(0, 8);
+        },
+        cancelClearanceStep: function () {
+          ui.transferStep = "FORM";
+          ui.clearanceInputs = ["", "", "", ""];
+          render();
+        },
+        confirmTransferWithClearance: function () {
+          const user = getCurrentUser();
+          if (!user) return;
+          const amount = Number(ui.transferAmount || 0);
+          const check = Engine.validateSequentialClearance(user.clearance && user.clearance.stages, ui.clearanceInputs);
+          if (!check.valid) {
+            ui.transferFeedback = check.message;
+            render();
+            return;
+          }
+          this.finalizeTransfer(user, amount);
+        },
+        finalizeTransfer: function (user, amount) {
+          user.balanceUsd = Number(user.balanceUsd || 0) - amount;
+          const desc =
+            (ui.transferNarration && ui.transferNarration.trim()) ||
+            `${ui.transferType} transfer to ${ui.transferRecipientName.trim()} (${ui.transferRecipientAccount.trim()})`;
+          addUserTransaction(user, {
+            type: ui.transferType === "INTERNATIONAL" ? "INTL TRANSFER" : "LOCAL TRANSFER",
+            amount: -amount,
+            currency: "USD",
+            description: desc,
+            status: "COMPLETED"
+          });
+          persistState();
+          ui.transferStep = "FORM";
+          ui.transferAmount = "";
+          ui.transferNarration = "";
+          ui.clearanceInputs = ["", "", "", ""];
+          ui.transferFeedback = `Transfer of ${Engine.formatMoney(amount, "USD")} completed.`;
+          render();
+        },
+        addMoneyToAccount: function () {
+          const user = getCurrentUser();
+          if (!user) return;
+          const amt = Number(ui.walletAmount || 0);
+          if (!Number.isFinite(amt) || amt <= 0) return;
+          user.balanceUsd = Number(user.balanceUsd || 0) + amt;
+          addUserTransaction(user, {
+            type: "DEPOSIT",
+            amount: amt,
+            currency: "USD",
+            description: (ui.walletNarration && ui.walletNarration.trim()) || "Account Top-Up Deposit",
+            status: "COMPLETED"
+          });
+          persistState();
+          ui.walletAmount = "";
+          ui.walletNarration = "";
+          ui.walletFeedback = `Added ${Engine.formatMoney(amt, "USD")} to your main balance.`;
+          render();
+        },
+        withdrawFromAccount: function () {
+          const user = getCurrentUser();
+          if (!user) return;
+          const amt = Number(ui.walletAmount || 0);
+          if (!Number.isFinite(amt) || amt <= 0) return;
+          if (Number(user.balanceUsd || 0) < amt) {
+            ui.walletFeedback = "Insufficient balance for withdrawal.";
+            render();
+            return;
+          }
+          user.balanceUsd = Number(user.balanceUsd || 0) - amt;
+          const targetLabel = ui.walletWithdrawTarget + (ui.walletWithdrawAddress ? ` (${ui.walletWithdrawAddress.trim()})` : "");
+          addUserTransaction(user, {
+            type: "WITHDRAWAL",
+            amount: -amt,
+            currency: "USD",
+            description: (ui.walletNarration && ui.walletNarration.trim()) || `Withdrawal to ${targetLabel}`,
+            status: "COMPLETED"
+          });
+          persistState();
+          ui.walletAmount = "";
+          ui.walletNarration = "";
+          ui.walletFeedback = `Withdrawal of ${Engine.formatMoney(amt, "USD")} processed.`;
+          render();
+        },
+        executeDashboardCryptoSwap: function () {
+          const user = getCurrentUser();
+          if (!user) return;
+          const amt = Number(ui.swapAmount || 0);
+          if (!Number.isFinite(amt) || amt <= 0 || ui.swapFrom === ui.swapTo) return;
+          if (!user.cryptoBalances) user.cryptoBalances = { BTC: 0, ETH: 0, SOL: 0, USDT: 0 };
+
+          const fromRate = ui.swapFrom === "USD" ? 1 : (CRYPTO_RATES.find(function (c) { return c.symbol === ui.swapFrom; }) || { priceUsd: 1 }).priceUsd;
+          const toRate = ui.swapTo === "USD" ? 1 : (CRYPTO_RATES.find(function (c) { return c.symbol === ui.swapTo; }) || { priceUsd: 1 }).priceUsd;
+
+          if (ui.swapFrom === "USD") {
+            if (Number(user.balanceUsd || 0) < amt) {
+              ui.walletFeedback = "Insufficient USD balance for swap.";
+              render();
+              return;
+            }
+            user.balanceUsd = Number(user.balanceUsd || 0) - amt;
+            const outQty = amt / toRate;
+            user.cryptoBalances[ui.swapTo] = Number(user.cryptoBalances[ui.swapTo] || 0) + outQty;
+            addUserTransaction(user, {
+              type: "CRYPTO SWAP",
+              amount: -amt,
+              currency: "USD",
+              description: `Swapped ${Engine.formatMoney(amt, "USD")} -> ${outQty.toFixed(6)} ${ui.swapTo}`,
+              status: "COMPLETED"
+            });
+          } else {
+            const curQty = Number(user.cryptoBalances[ui.swapFrom] || 0);
+            if (curQty < amt) {
+              ui.walletFeedback = `Insufficient ${ui.swapFrom} balance.`;
+              render();
+              return;
+            }
+            user.cryptoBalances[ui.swapFrom] = curQty - amt;
+            const usdValue = amt * fromRate;
+            if (ui.swapTo === "USD") {
+              user.balanceUsd = Number(user.balanceUsd || 0) + usdValue;
+            } else {
+              const outQty = usdValue / toRate;
+              user.cryptoBalances[ui.swapTo] = Number(user.cryptoBalances[ui.swapTo] || 0) + outQty;
+            }
+            addUserTransaction(user, {
+              type: "CRYPTO SWAP",
+              amount: 0,
+              currency: "USD",
+              description: `Crypto Swap ${amt} ${ui.swapFrom} -> ${ui.swapTo} (~${Engine.formatMoney(usdValue, "USD")})`,
+              status: "COMPLETED"
+            });
+          }
+
+          persistState();
+          ui.walletFeedback = "Crypto swap executed.";
+          render();
+        },
+        submitCardOrder: function () {
+          const user = getCurrentUser();
+          if (!user) return;
+          const cardObj = CARD_CATALOG.find(function (c) { return c.id === ui.orderCardId; }) || CARD_CATALOG[0];
+          appState.cards.unshift({
+            id: "CRD-" + Math.random().toString(36).slice(2, 8).toUpperCase(),
+            userId: user.id,
+            userName: user.fullName,
+            cardName: cardObj.name,
+            pinSet: Boolean(ui.orderCardPin),
+            status: "PENDING"
+          });
+          ui.orderCardPin = "";
+          persistState();
+          render();
+        },
+        submitLoanApplication: function () {
+          const user = getCurrentUser();
+          if (!user) return;
+          const loanObj = LOAN_CATALOG.find(function (l) { return l.id === ui.loanAppId; }) || LOAN_CATALOG[0];
+          const amt = Math.max(100, Number(ui.loanAppAmount || loanObj.minAmount));
+          const mos = Math.max(1, Number(ui.loanAppMonths || 24));
+          appState.loans.unshift({
+            id: "LON-" + Math.random().toString(36).slice(2, 8).toUpperCase(),
+            userId: user.id,
+            userName: user.fullName,
+            loanName: loanObj.name,
+            amount: amt,
+            months: mos,
+            purpose: ui.loanAppPurpose || "General Financing",
+            status: "PENDING"
+          });
+          ui.loanAppPurpose = "";
+          persistState();
+          render();
+        },
+        fundSavingsVault: function () {
+          const user = getCurrentUser();
+          if (!user) return;
+          const amt = Number(ui.savingsAmount || 0);
+          if (!Number.isFinite(amt) || amt <= 0 || Number(user.balanceUsd || 0) < amt) return;
+          const plan = SAVINGS_PLANS.find(function (s) { return s.id === ui.savingsPlanId; }) || SAVINGS_PLANS[0];
+          user.balanceUsd = Number(user.balanceUsd || 0) - amt;
+          user.savings.unshift({
+            id: "SAV-" + Math.random().toString(36).slice(2, 7).toUpperCase(),
+            planName: plan.name,
+            apy: plan.apy,
+            principal: amt
+          });
+          addUserTransaction(user, {
+            type: "SAVINGS DEPOSIT",
+            amount: -amt,
+            currency: "USD",
+            description: `Savings Vault: ${plan.name} (${plan.apy}% APY)`,
+            status: "COMPLETED"
+          });
+          persistState();
+          render();
+        },
+        payUtilityBill: function () {
+          const user = getCurrentUser();
+          if (!user) return;
+          const amt = Number(ui.billAmount || 0);
+          if (!Number.isFinite(amt) || amt <= 0 || Number(user.balanceUsd || 0) < amt) return;
+          user.balanceUsd = Number(user.balanceUsd || 0) - amt;
+          const desc =
+            (ui.billNarration && ui.billNarration.trim()) ||
+            `${ui.billCategory} bill • ${ui.billProvider} (${ui.billMeterOrAccount || "Acct"})`;
+          addUserTransaction(user, {
+            type: ui.billCategory === "TV_CABLE" ? "TV CABLE BILL" : "ELECTRICITY BILL",
+            amount: -amt,
+            currency: "USD",
+            description: desc,
+            status: "COMPLETED"
+          });
+          ui.billAmount = "";
+          ui.billNarration = "";
+          persistState();
+          render();
+        },
+        toggleSelectTx: function (txId) {
+          const idx = ui.selectedTxIds.indexOf(txId);
+          if (idx === -1) ui.selectedTxIds.push(txId);
+          else ui.selectedTxIds.splice(idx, 1);
+          render();
+        },
+        toggleSelectAllTx: function (checked) {
+          const user = getCurrentUser();
+          if (!user) return;
+          ui.selectedTxIds = checked ? (user.transactions || []).map(function (tx) { return tx.id; }) : [];
+          render();
+        },
+        deleteSelectedHistory: function () {
+          const user = getCurrentUser();
+          if (!user || !ui.selectedTxIds.length) return;
+          user.transactions = (user.transactions || []).filter(function (tx) {
+            return ui.selectedTxIds.indexOf(tx.id) === -1;
+          });
+          ui.selectedTxIds = [];
+          persistState();
+          render();
+        },
+        openReceiptModal: function (txId) {
+          const user = getCurrentUser();
+          if (!user) return;
+          const tx = (user.transactions || []).find(function (tItem) { return tItem.id === txId; });
+          if (tx) {
+            ui.selectedReceiptTx = tx;
+            ui.modal = "receipt";
+            render();
+          }
+        },
+        downloadSingleTxPDF: function (txId) {
+          const user = getCurrentUser();
+          if (!user) return;
+          const tx = (user.transactions || []).find(function (tItem) { return tItem.id === txId; });
+          if (tx) {
+            Engine.downloadCustomReceiptPDF(tx, user);
+          }
+        },
+        downloadAccountStatementPDF: function () {
+          const user = getCurrentUser();
+          if (!user) return;
+          const txList = (user.transactions || []).filter(function (tx) {
+            const d = String(tx.date || "").slice(0, 10);
+            if (ui.statementFrom && d && d < ui.statementFrom) return false;
+            if (ui.statementTo && d && d > ui.statementTo) return false;
+            return true;
+          });
+          const jsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF || null;
+          if (jsPDFCtor) {
+            const doc = new jsPDFCtor({ orientation: "portrait", unit: "mm", format: "a4" });
+            doc.setFillColor(11, 19, 43);
+            doc.rect(0, 0, 210, 32, "F");
+            doc.setTextColor(212, 175, 55);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(16);
+            doc.text("ISBANK GLOBAL — ACCOUNT STATEMENT", 14, 16);
+            doc.setTextColor(230, 235, 245);
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(9);
+            doc.text(`Holder: ${user.fullName} | Account No.: ${user.accountNumber} | Balance: ${Engine.formatMoney(user.balanceUsd, "USD")}`, 14, 25);
+
+            let y = 44;
+            doc.setTextColor(20, 25, 35);
+            doc.setFontSize(9);
+            txList.forEach(function (tx) {
+              if (y > 275) {
+                doc.addPage();
+                y = 20;
+              }
+              doc.text(`${tx.date} | ${tx.type} | ${Number(tx.amount).toFixed(2)} ${tx.currency || "USD"} | ${tx.description}`, 14, y);
+              y += 7;
+            });
+            doc.save(`Isbank_Global_Statement_${user.accountNumber}.pdf`);
+          }
+        },
+        handleAvatarUpload: function (ev) {
+          const user = getCurrentUser();
+          const file = ev && ev.target && ev.target.files && ev.target.files[0];
+          if (!user || !file) return;
+          const reader = new FileReader();
+          reader.onload = function () {
+            user.avatarUrl = String(reader.result || "");
+            persistState();
+            render();
+          };
+          reader.readAsDataURL(file);
+        },
+        submitAdminLogin: function (ev) {
+          ev.preventDefault();
+          const uVal = String(document.getElementById("adm-user").value || "").trim();
+          const pVal = String(document.getElementById("adm-pass").value || "");
+          if (uVal === appState.adminCredentials.username && pVal === appState.adminCredentials.password) {
+            adminLoggedIn = true;
+            Engine.safeSet(STORAGE_KEYS.adminAuth, "true");
+            ui.adminError = "";
+            render();
+          } else {
+            ui.adminError = "Invalid admin username or password.";
+            render();
+          }
+        },
+        logoutAdmin: function () {
+          adminLoggedIn = false;
+          Engine.safeSet(STORAGE_KEYS.adminAuth, "false");
+          render();
+        },
+        setAdminTab: function (tabId) {
+          ui.adminTab = tabId;
+          ui.adminFeedback = "";
+          if (tabId === "clearance") {
+            const sel = appState.users.find(function (u) { return u.id === ui.selectedAdminUserId; }) || appState.users[0];
+            if (sel) {
+              ui.clearanceDraft = {
+                enabled: Boolean(sel.clearance && sel.clearance.enabled),
+                stages: Engine.normalizeClearanceStages(sel.clearance && sel.clearance.stages)
+              };
+            }
+          }
+          render();
+        },
+        selectAdminUser: function (userId) {
+          ui.selectedAdminUserId = userId;
+          const sel = appState.users.find(function (u) { return u.id === userId; });
+          if (sel) {
+            ui.clearanceDraft = {
+              enabled: Boolean(sel.clearance && sel.clearance.enabled),
+              stages: Engine.normalizeClearanceStages(sel.clearance && sel.clearance.stages)
+            };
+          }
+          render();
+        },
+        adminUserAction: function (userId, action) {
+          const idx = appState.users.findIndex(function (u) { return u.id === userId; });
+          if (idx === -1) return;
+          const target = appState.users[idx];
+
+          if (action === "DELETED") {
+            recordEmailNotification(
+              target.email,
+              "Isbank Global Account Closure Notice",
+              `Dear ${target.fullName}, your Isbank Global account (${target.accountNumber}) has been deleted by administration.`
+            );
+            appState.users.splice(idx, 1);
+            if (ui.selectedAdminUserId === userId) {
+              ui.selectedAdminUserId = appState.users[0] ? appState.users[0].id : "";
+            }
+            ui.adminFeedback = `Deleted account for ${target.fullName} and logged automated notice.`;
+          } else {
+            target.status = action;
+            const detailsText =
+              action === "APPROVED"
+                ? `Congratulations ${target.fullName}, your account is APPROVED. Account Number: ${target.accountNumber}, Email: ${target.email}, Account Type: ${target.accountType}. You may now sign in.`
+                : `Dear ${target.fullName}, your Isbank Global account (${target.accountNumber}) status is now ${action}. Contact ${BANK.email} for assistance.`;
+            recordEmailNotification(target.email, `Isbank Global Account Status: ${action}`, detailsText);
+            ui.adminFeedback = `Updated ${target.fullName} to ${action} with automated email message.`;
+          }
+
+          persistState();
+          render();
+        },
+        toggleClearanceEnabled: function (checked) {
+          if (!ui.clearanceDraft) ui.clearanceDraft = defaultClearanceConfig();
+          ui.clearanceDraft.enabled = Boolean(checked);
+        },
+        updateClearanceDraft: function (idx, field, val) {
+          if (!ui.clearanceDraft) ui.clearanceDraft = defaultClearanceConfig();
+          if (field === "code") {
+            ui.clearanceDraft.stages[idx].code = String(val || "").replace(/\D/g, "").slice(0, 8);
+          } else {
+            ui.clearanceDraft.stages[idx].label = String(val || "");
+          }
+        },
+        saveClearanceConfig: function () {
+          const sel = appState.users.find(function (u) { return u.id === ui.selectedAdminUserId; }) || appState.users[0];
+          if (!sel || !ui.clearanceDraft) return;
+          sel.clearance = {
+            enabled: Boolean(ui.clearanceDraft.enabled),
+            stages: Engine.normalizeClearanceStages(ui.clearanceDraft.stages)
+          };
+          persistState();
+          ui.adminFeedback = `Saved 4-stage clearance codes for ${sel.fullName} (${sel.clearance.enabled ? "ON" : "OFF"}).`;
+          render();
+        },
+        postAdminLedgerEntry: function () {
+          const targetId = ui.ledgerUserId || ui.selectedAdminUserId || (appState.users[0] && appState.users[0].id);
+          const target = appState.users.find(function (u) { return u.id === targetId; });
+          const amt = Number(ui.ledgerAmount || 0);
+          if (!target || !Number.isFinite(amt) || amt <= 0) return;
+
+          const signedAmt = ui.ledgerDirection === "DEBIT" ? -amt : amt;
+          target.balanceUsd = Number(target.balanceUsd || 0) + signedAmt;
+          const formattedDate = ui.ledgerDateTime
+            ? ui.ledgerDateTime.replace("T", " ")
+            : new Date().toISOString().replace("T", " ").slice(0, 16);
+
+          addUserTransaction(target, {
+            type: ui.ledgerDirection === "DEBIT" ? "ADMIN DEBIT" : "ADMIN CREDIT",
+            amount: signedAmt,
+            currency: "USD",
+            description: (ui.ledgerNarration && ui.ledgerNarration.trim()) || `Admin ${ui.ledgerDirection} Adjustment`,
+            date: formattedDate,
+            status: "COMPLETED"
+          });
+
+          ui.ledgerAmount = "";
+          ui.ledgerNarration = "";
+          persistState();
+          ui.adminFeedback = `Posted ${ui.ledgerDirection} of ${Engine.formatMoney(amt, "USD")} to ${target.fullName} at ${formattedDate}.`;
+          render();
+        },
+        decideCardOrder: function (cardId, decision) {
+          const item = appState.cards.find(function (c) { return c.id === cardId; });
+          if (!item) return;
+          item.status = decision;
+          persistState();
+          ui.adminFeedback = `Card order ${cardId} marked as ${decision}.`;
+          render();
+        },
+        decideLoanApp: function (loanId, decision) {
+          const item = appState.loans.find(function (l) { return l.id === loanId; });
+          if (!item) return;
+          item.status = decision;
+          if (decision === "APPROVED") {
+            const u = appState.users.find(function (usr) { return usr.id === item.userId; });
+            if (u) {
+              u.balanceUsd = Number(u.balanceUsd || 0) + Number(item.amount || 0);
+              addUserTransaction(u, {
+                type: "LOAN DISBURSEMENT",
+                amount: Number(item.amount || 0),
+                currency: "USD",
+                description: `Approved Loan: ${item.loanName}`,
+                status: "COMPLETED"
+              });
+            }
+          }
+          persistState();
+          ui.adminFeedback = `Loan application ${loanId} marked as ${decision}.`;
+          render();
+        },
+        changeAdminPassword: function () {
+          if (!ui.adminNewPassword || ui.adminNewPassword.length < 6) {
+            ui.adminFeedback = "New admin password must be at least 6 characters.";
+            render();
+            return;
+          }
+          if (ui.adminNewPassword !== ui.adminConfirmPassword) {
+            ui.adminFeedback = "Admin passwords do not match.";
+            render();
+            return;
+          }
+          appState.adminCredentials.password = ui.adminNewPassword;
+          ui.adminNewPassword = "";
+          ui.adminConfirmPassword = "";
+          persistState();
+          ui.adminFeedback = "Admin password updated successfully.";
+          render();
+        },
+        saveAndSyncCloud: function () {
+          Engine.configureCloud(ui.cloudUrlInput, ui.cloudKeyInput);
+          persistState();
+          ui.adminFeedback = "Cloud database configuration saved and snapshot sync triggered.";
+          render();
+        }
+      };
+
+      window.addEventListener("hashchange", render);
+      window.addEventListener("popstate", render);
+
+      // Hydrate from shared cloud snapshot if configured
+      (async function initCloudHydration() {
+        const cfg = Engine.getSavedCloudConfig();
+        if (cfg.url && cfg.anonKey) {
+          Engine.configureCloud(cfg.url, cfg.anonKey);
+          try {
+            const rows = await Engine.cloudRequest("app_snapshots?id=eq.isbank_global_main&select=payload", "GET");
+            if (Array.isArray(rows) && rows[0] && rows[0].payload && typeof rows[0].payload === "object") {
+              appState = Object.assign(createInitialState(), rows[0].payload);
+              Engine.safeSet(STORAGE_KEYS.state, JSON.stringify(appState));
+              render();
+            }
+          } catch (_) {}
+        }
+      })();
+
+      render();
+    })();
+  </script>
+</body>
+</html>
