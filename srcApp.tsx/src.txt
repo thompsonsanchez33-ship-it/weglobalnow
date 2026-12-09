@@ -1,0 +1,76 @@
+import { useState, useEffect } from "react";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import HomePage from "@/pages/HomePage";
+import DashboardPage from "@/pages/DashboardPage";
+import AdminPage from "@/pages/AdminPage";
+
+type Route = "home" | "dashboard" | "admin";
+
+function getRoute(): Route {
+  const path = window.location.pathname;
+  if (path.startsWith("/admin") || path.endsWith("admin.index.html")) return "admin";
+  if (path.startsWith("/dashboard") || window.location.hash === "#/dashboard") return "dashboard";
+  return "home";
+}
+
+function AppRoutes() {
+  const [route, setRoute] = useState<Route>(getRoute());
+  const { user, account, loading } = useAuth();
+
+  useEffect(() => {
+    const onPop = () => setRoute(getRoute());
+    window.addEventListener("popstate", onPop);
+    window.addEventListener("hashchange", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("hashchange", onPop);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (route === "dashboard" && !loading && !user) {
+      navigate("home");
+    }
+  }, [route, user, loading]);
+
+  if (route === "admin") return <AdminPage />;
+  if (route === "dashboard") {
+    if (loading) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-[#0a1628]">
+          <div className="w-12 h-12 border-4 border-primary-500 border-t-transparent rounded-full animate-spin" />
+        </div>
+      );
+    }
+    if (!user || !account) {
+      navigate("home");
+      return null;
+    }
+    return <DashboardPage />;
+  }
+  return <HomePage />;
+}
+
+export function navigate(route: Route) {
+  if (window.location.protocol === "file:") {
+    window.location.hash = route === "home" ? "" : `#/${route}`;
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    return;
+  }
+  const path =
+    route === "home"
+      ? "/homepage.index.html"
+      : route === "admin"
+      ? "/admin.index.html"
+      : "/dashboard";
+  window.history.pushState({}, "", path);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppRoutes />
+    </AuthProvider>
+  );
+}

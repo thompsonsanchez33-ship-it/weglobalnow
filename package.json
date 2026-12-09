@@ -1,0 +1,8 @@
+{
+  "name": "isbank-global",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node -e \"const fs=require('fs');fs.mkdirSync('dist',{recursive:true});['index.html','banking.js','styles.css','favicon.svg'].forEach(f=>fs.copyFileSync(f,'dist/'+f));\""
+  }
+}
